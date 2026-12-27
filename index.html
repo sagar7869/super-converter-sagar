@@ -57,30 +57,44 @@
     if(openCVPromise) return openCVPromise;
     openCVPromise = new Promise(function(resolve,reject){
       let settled = false;
+      let script = null;
       const finish = function(error){
         if(settled) return;
         settled = true;
         clearTimeout(timeout);
-        if(error){ openCVPromise = null; reject(error); }
-        else resolve(window.cv);
+        if(error){
+          openCVPromise = null;
+          if(script && script.parentNode) script.parentNode.removeChild(script);
+          reject(error);
+        }else{
+          resolve(window.cv);
+        }
       };
       const timeout = setTimeout(function(){
-        finish(new Error("Smart Scan engine is taking too long to load. Check your internet connection and try again."));
-      },60000);
-      const script = document.createElement("script");
+        finish(new Error("Smart Scan automatic detection could not load. You can still crop the page manually."));
+      },45000);
+
+      // OpenCV's WebAssembly runtime can initialize after the script's load event.
+      // Register the callback BEFORE inserting the script to avoid missing that event.
+      window.Module = window.Module || {};
+      const previous = window.Module.onRuntimeInitialized;
+      window.Module.onRuntimeInitialized = function(){
+        if(typeof previous === "function") previous();
+        if(window.cv && window.cv.Mat) finish();
+        else setTimeout(function(){
+          if(window.cv && window.cv.Mat) finish();
+          else finish(new Error("Smart Scan automatic detection is unavailable. You can crop the page manually."));
+        },250);
+      };
+
+      script = document.createElement("script");
       script.src = "https://docs.opencv.org/4.9.0/opencv.js";
       script.async = true;
-      script.onload = function(){
-        if(window.cv && window.cv.Mat){ finish(); return; }
-        if(!window.cv) window.cv = {};
-        const previous = window.cv.onRuntimeInitialized;
-        window.cv.onRuntimeInitialized = function(){
-          if(typeof previous === "function") previous();
-          finish();
-        };
-      };
       script.onerror = function(){
-        finish(new Error("Could not load the Smart Scan engine. Please check your internet connection."));
+        finish(new Error("Smart Scan automatic detection is unavailable. You can crop the page manually."));
+      };
+      script.onload = function(){
+        if(window.cv && window.cv.Mat) finish();
       };
       document.head.appendChild(script);
     });
@@ -4210,8 +4224,11 @@ async function autoDetect(){
         try{
             await window.__ensureOpenCVLoaded();
         }catch(error){
-            if(message) message.innerText="Smart Scan engine unavailable";
-            alert(error.message || "Could not load Smart Scan engine.");
+            // Do not block scanning with a popup when the optional auto-detect
+            // engine is unavailable. Manual corner adjustment remains usable.
+            if(message) message.innerText="Auto Detect unavailable. Adjust the page corners manually, then keep the page.";
+            console.warn("Smart Scan engine unavailable:",error);
+            drawEditor();
             return;
         }
         if(message) message.innerText="Adjust the page corners, then keep the page.";
@@ -4740,7 +4757,9 @@ async function saveScannedPDF(){
 
         btn.innerText="Finalizing PDF…";
         const bytes=await pdf.save({useObjectStreams:true});
-        download(
+        // Smart Scan already asked for the filename above. Download directly
+        // instead of opening the shared "Your File Is Ready" modal (second prompt).
+        downloadBlobNow(
             new Blob([bytes],{type:"application/pdf"}),
             filename.endsWith(".pdf")?filename:filename+".pdf"
         );
