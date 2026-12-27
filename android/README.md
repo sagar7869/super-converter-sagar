@@ -10,7 +10,7 @@ This is the first native Android foundation, kept on the `nextgen-platform` deve
 - Existing browser camera input remains the fallback outside Android.
 
 ## Build prerequisites
-- Android Studio with JDK 17 and an Android 10 (API 29) or newer device.
+- Android Studio with JDK 17 and an Android 5.0 (API 21) or newer device. Android 10+ saves to public Downloads; Android 5–9 uses app-specific storage.
 - Android SDK Platform 35.
 - Gradle 8.9+ (generate a wrapper from Android Studio using `gradle wrapper --gradle-version 8.9`).
 
