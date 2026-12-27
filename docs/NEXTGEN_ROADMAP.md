@@ -26,9 +26,12 @@ Required modes:
 
 Exact replacement cannot be guaranteed for every PDF. Subset fonts, missing embedded fonts, glyph encoding, ligatures, clipping paths, complex text operators and image-only pages can prevent faithful replacement. Detect unsupported cases and explain before applying changes. Never silently rasterize the whole document or claim zero visual change.
 
-## PDF engine evaluation
-- Evaluate a commercial high-fidelity SDK such as Apryse for real content editing across Android and Web; confirm licensing/pricing before adoption.
-- Open-source fallback can cover viewing, annotations, forms and page operations, but PDF.js/pdf-lib/PDFBox alone must not be marketed as Acrobat-level existing-text editing.
+## PDF engine evaluation — FREE ONLY
+- Paid SDKs are excluded: no commercial SDK, subscription, licence key or per-user fee.
+- Prefer permissive components suitable for a distributable product: PDF.js (Apache-2.0) for web rendering, pdf-lib (MIT) for browser-side PDF writing, and Apache PDFBox (Apache-2.0) for Android/JVM extraction and document operations. Preserve required notices and audit transitive dependencies.
+- Implement existing-text editing as our own content-aware layer: map PDF text operators/glyphs and font resources, preserve text matrices and positioning, reuse embedded fonts only when glyph mapping and embedding rights permit, and reflow only inside a measured text box. Warn clearly when font substitution is needed.
+- Never claim PDF.js/pdf-lib/PDFBox alone provides Acrobat-style existing-text editing; the editor logic must be built and tested as a separate layer around these libraries.
+- Avoid AGPL/GPL components in the distributable app unless the project is intentionally released under compatible terms after a licence review. MuPDF's AGPL option has whole-application source obligations; do not include it by default.
 
 ## Shared quality requirements
 - Preserve original file; Save As by default.
