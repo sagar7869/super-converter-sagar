@@ -2,6 +2,8 @@ package com.sagar.superconverter
 
 import android.content.ContentValues
 import android.os.Bundle
+import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -15,6 +17,8 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -36,8 +40,9 @@ class MainActivity : ComponentActivity() {
             }
             val saved = savePdfToDownloads(pdfUri)
             val payload = JSONObject()
-                .put("name", saved.first)
-                .put("uri", saved.second)
+                .put("name", saved.name)
+                .put("uri", saved.uri)
+                .put("location", saved.location)
                 .put("pages", scan.pdf?.pageCount ?: 0)
             notifyWeb("scanCompleted", payload.toString())
         } catch (error: Exception) {
@@ -95,31 +100,41 @@ class MainActivity : ComponentActivity() {
             }
     }
 
-    private fun savePdfToDownloads(sourceUri: android.net.Uri): Pair<String, String> {
+    private data class SavedPdf(val name: String, val uri: String, val location: String)
+
+    private fun savePdfToDownloads(sourceUri: android.net.Uri): SavedPdf {
         val name = "SuperScan_" + System.currentTimeMillis() + ".pdf"
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
-            put(MediaStore.Downloads.RELATIVE_PATH, "Download/Super Converter")
-            put(MediaStore.Downloads.IS_PENDING, 1)
-        }
-        val destination = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: error("Could not create the PDF in Downloads.")
-        try {
-            val input = contentResolver.openInputStream(sourceUri) ?: error("Could not read scanned PDF.")
-            input.use { source ->
-                contentResolver.openOutputStream(destination)?.use { output ->
-                    source.copyTo(output)
-                } ?: error("Could not write scanned PDF.")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.RELATIVE_PATH, "Download/Super Converter")
+                put(MediaStore.Downloads.IS_PENDING, 1)
             }
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            contentResolver.update(destination, values, null, null)
-            return name to destination.toString()
-        } catch (error: Exception) {
-            contentResolver.delete(destination, null, null)
-            throw error
+            val destination = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: error("Could not create the PDF in Downloads.")
+            try {
+                val input = contentResolver.openInputStream(sourceUri) ?: error("Could not read scanned PDF.")
+                input.use { source ->
+                    contentResolver.openOutputStream(destination)?.use { output -> source.copyTo(output) }
+                        ?: error("Could not write scanned PDF.")
+                }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                contentResolver.update(destination, values, null, null)
+                return SavedPdf(name, destination.toString(), "Downloads / Super Converter")
+            } catch (error: Exception) {
+                contentResolver.delete(destination, null, null)
+                throw error
+            }
         }
+        // Android 5–9 fallback: app-specific storage, without broad file permissions.
+        val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Super Converter")
+        if (!folder.exists() && !folder.mkdirs()) error("Could not create the app download folder.")
+        val file = File(folder, name)
+        val input = contentResolver.openInputStream(sourceUri) ?: error("Could not read scanned PDF.")
+        input.use { source -> FileOutputStream(file).use { output -> source.copyTo(output) } }
+        return SavedPdf(name, android.net.Uri.fromFile(file).toString(), "App storage / Downloads / Super Converter")
     }
 
     private fun notifyWeb(callback: String, json: String) {
