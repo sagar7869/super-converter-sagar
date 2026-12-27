@@ -17,11 +17,11 @@
 <title>Super Converter Pro - HD Studio</title>
 
 <!-- PDF LIB -->
-<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 
 <!-- PDF JS - PDF RENDERING FOR COMPRESSOR -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script defer src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
 <script>
 (function(){
   function loadDocxFallback(){
@@ -40,16 +40,54 @@
   });
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@pdfsmaller/pdf-encrypt@1.2.0/dist/pdf-encrypt.umd.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@pdfsmaller/pdf-encrypt@1.2.0/dist/pdf-encrypt.umd.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-<!-- OPENCV -->
-<script async src="https://docs.opencv.org/4.9.0/opencv.js"></script>
+<!-- OpenCV is loaded on demand when Smart Scan needs automatic edge detection. -->
+<script>
+(function(){
+  let openCVPromise = null;
+  window.__ensureOpenCVLoaded = function(){
+    if(window.cv && window.cv.Mat) return Promise.resolve(window.cv);
+    if(openCVPromise) return openCVPromise;
+    openCVPromise = new Promise(function(resolve,reject){
+      let settled = false;
+      const finish = function(error){
+        if(settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        if(error){ openCVPromise = null; reject(error); }
+        else resolve(window.cv);
+      };
+      const timeout = setTimeout(function(){
+        finish(new Error("Smart Scan engine is taking too long to load. Check your internet connection and try again."));
+      },60000);
+      const script = document.createElement("script");
+      script.src = "https://docs.opencv.org/4.9.0/opencv.js";
+      script.async = true;
+      script.onload = function(){
+        if(window.cv && window.cv.Mat){ finish(); return; }
+        if(!window.cv) window.cv = {};
+        const previous = window.cv.onRuntimeInitialized;
+        window.cv.onRuntimeInitialized = function(){
+          if(typeof previous === "function") previous();
+          finish();
+        };
+      };
+      script.onerror = function(){
+        finish(new Error("Could not load the Smart Scan engine. Please check your internet connection."));
+      };
+      document.head.appendChild(script);
+    });
+    return openCVPromise;
+  };
+})();
+</script>
 
 <style>
 *{
@@ -2198,11 +2236,16 @@ SMART SCAN EDITOR
 PDF.JS WORKER
 ===================================================== */
 
-if(window.pdfjsLib){
-
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-
+function configurePdfJsWorker(){
+    if(window.pdfjsLib){
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+            "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+}
+if(document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded",configurePdfJsWorker,{once:true});
+}else{
+    configurePdfJsWorker();
 }
 
 
@@ -4155,24 +4198,26 @@ function editPage(index){
 AUTO DETECT
 ===================================================== */
 
-function autoDetect(){
+async function autoDetect(){
 
-    if(!sourceCanvas){
-
-        return;
-
-    }
+    if(!sourceCanvas) return;
 
     resetCrop();
 
-    if(
-        !window.cv ||
-        !cv.Mat
-    ){
-
-        return;
-
+    if(!window.cv || !cv.Mat){
+        const message=document.querySelector(".editor-message");
+        if(message) message.innerText="Loading Smart Scan engine…";
+        try{
+            await window.__ensureOpenCVLoaded();
+        }catch(error){
+            if(message) message.innerText="Smart Scan engine unavailable";
+            alert(error.message || "Could not load Smart Scan engine.");
+            return;
+        }
+        if(message) message.innerText="Adjust the page corners, then keep the page.";
     }
+
+    if(!window.cv || !cv.Mat) return;
 
     try{
 
@@ -4614,13 +4659,8 @@ SAVE SCANNED PDF
 async function saveScannedPDF(){
 
     if(!scannedPages.length){
-
-        alert(
-            "Please scan at least one page."
-        );
-
+        alert("Please scan at least one page.");
         return;
-
     }
 
     const filename=await v16AskName(
@@ -4628,242 +4668,91 @@ async function saveScannedPDF(){
         "Enter the file name for your scanned PDF.",
         "HD_Scanned_Document"
     );
-
     if(!filename)return;
 
-    const btn=
-        document.getElementById(
-            "save-pdf-btn"
-        );
-
-    const originalText=
-        btn.innerText;
-
+    const btn=document.getElementById("save-pdf-btn");
+    const originalText=btn.innerText;
     btn.disabled=true;
-    btn.innerText=
-        "Creating PDF... ⏳";
 
     try{
+        const pdf=await PDFLib.PDFDocument.create();
+        const pageSize=document.getElementById("pdf-size").value;
+        const quality=parseFloat(document.getElementById("pdf-quality").value);
+        const embeddedPages=[];
+        const total=scannedPages.length;
+        const batchSize=3;
 
-        const pdf=
-            await PDFLib.PDFDocument.create();
+        // Decode, resize/encode and embed a few pages at a time.
+        // This avoids the long one-by-one wait without loading all 50+ pages into memory together.
+        for(let start=0;start<total;start+=batchSize){
+            btn.innerText="Preparing PDF… "+Math.min(start+batchSize,total)+"/"+total;
+            const batch=await Promise.all(
+                scannedPages.slice(start,start+batchSize).map(async(url)=>{
+                    const img=await loadImage(url);
+                    const c=document.createElement("canvas");
+                    c.width=img.naturalWidth;
+                    c.height=img.naturalHeight;
+                    const ctx=c.getContext("2d",{alpha:false});
+                    ctx.drawImage(img,0,0);
 
-        const pageSize=
-            document.getElementById(
-                "pdf-size"
-            ).value;
+                    const blob=await canvasBlob(c,"image/jpeg",quality);
+                    if(!blob) throw new Error("Image conversion failed.");
+                    const bytes=await blob.arrayBuffer();
+                    const embedded=await pdf.embedJpg(bytes);
 
-        const quality=
-            parseFloat(
-                document.getElementById(
-                    "pdf-quality"
-                ).value
+                    // Release large temporary canvas memory immediately.
+                    c.width=1;
+                    c.height=1;
+                    img.src="";
+                    return embedded;
+                })
             );
-
-        for(
-            const url of scannedPages
-        ){
-
-            const img=
-                await loadImage(url);
-
-            const c=
-                document.createElement(
-                    "canvas"
-                );
-
-            c.width=
-                img.naturalWidth;
-
-            c.height=
-                img.naturalHeight;
-
-            c.getContext("2d")
-                .drawImage(
-                    img,
-                    0,
-                    0
-                );
-
-            const blob=
-                await canvasBlob(
-                    c,
-                    "image/jpeg",
-                    quality
-                );
-
-            if(!blob){
-
-                throw new Error(
-                    "Image conversion failed."
-                );
-
-            }
-
-            const bytes=
-                await blob.arrayBuffer();
-
-            const embedded=
-                await pdf.embedJpg(
-                    bytes
-                );
-
-            let width=
-                embedded.width;
-
-            let height=
-                embedded.height;
-
-            if(pageSize==="a4"){
-
-                const A4W=595;
-                const A4H=842;
-
-                const scale=
-                    Math.min(
-                        A4W/width,
-                        A4H/height
-                    );
-
-                width*=scale;
-                height*=scale;
-
-                const page=
-                    pdf.addPage([
-                        A4W,
-                        A4H
-                    ]);
-
-                page.drawImage(
-                    embedded,
-                    {
-                        x:
-                            (A4W-width)/2,
-
-                        y:
-                            (A4H-height)/2,
-
-                        width,
-                        height
-                    }
-                );
-
-                continue;
-
-            }
-
-            if(pageSize==="letter"){
-
-                const W=612;
-                const H=792;
-
-                const scale=
-                    Math.min(
-                        W/width,
-                        H/height
-                    );
-
-                width*=scale;
-                height*=scale;
-
-                const page=
-                    pdf.addPage([
-                        W,
-                        H
-                    ]);
-
-                page.drawImage(
-                    embedded,
-                    {
-                        x:
-                            (W-width)/2,
-
-                        y:
-                            (H-height)/2,
-
-                        width,
-                        height
-                    }
-                );
-
-                continue;
-
-            }
-
-            const maxPoints=900;
-
-            const scale=
-                Math.min(
-                    1,
-                    maxPoints/
-                    Math.max(
-                        width,
-                        height
-                    )
-                );
-
-            width*=scale;
-            height*=scale;
-
-            const page=
-                pdf.addPage([
-                    width,
-                    height
-                ]);
-
-            page.drawImage(
-                embedded,
-                {
-                    x:0,
-                    y:0,
-                    width,
-                    height
-                }
-            );
-
+            embeddedPages.push(...batch);
+            await new Promise(resolve=>setTimeout(resolve,0));
         }
 
-        const bytes=
-            await pdf.save();
+        // Add pages in their original order after image preparation is complete.
+        for(let i=0;i<embeddedPages.length;i++){
+            const embedded=embeddedPages[i];
+            let width=embedded.width;
+            let height=embedded.height;
 
+            if(pageSize==="a4"){
+                const W=595,H=842;
+                const scale=Math.min(W/width,H/height);
+                width*=scale;height*=scale;
+                const page=pdf.addPage([W,H]);
+                page.drawImage(embedded,{x:(W-width)/2,y:(H-height)/2,width,height});
+            }else if(pageSize==="letter"){
+                const W=612,H=792;
+                const scale=Math.min(W/width,H/height);
+                width*=scale;height*=scale;
+                const page=pdf.addPage([W,H]);
+                page.drawImage(embedded,{x:(W-width)/2,y:(H-height)/2,width,height});
+            }else{
+                const maxPoints=900;
+                const scale=Math.min(1,maxPoints/Math.max(width,height));
+                width*=scale;height*=scale;
+                const page=pdf.addPage([width,height]);
+                page.drawImage(embedded,{x:0,y:0,width,height});
+            }
+        }
+
+        btn.innerText="Finalizing PDF…";
+        const bytes=await pdf.save({useObjectStreams:true});
         download(
-            new Blob(
-                [bytes],
-                {
-                    type:
-                    "application/pdf"
-                }
-            ),
-            filename.endsWith(".pdf")
-                ?filename
-                :filename+".pdf"
+            new Blob([bytes],{type:"application/pdf"}),
+            filename.endsWith(".pdf")?filename:filename+".pdf"
         );
 
-        btn.innerText=
-            "✅ PDF SAVED";
-
-        setTimeout(
-            ()=>{
-                btn.innerText=
-                    "💾 SAVE AS PDF";
-            },
-            1800
-        );
-
+        btn.innerText="✅ PDF SAVED";
+        setTimeout(()=>{btn.innerText="💾 SAVE AS PDF";},1800);
     }catch(error){
-
-        alert(
-            "PDF Error: "+
-            error.message
-        );
-
-        btn.innerText=
-            originalText;
-
+        alert("PDF Error: "+error.message);
+        btn.innerText=originalText;
+    }finally{
+        btn.disabled=false;
     }
-
-    btn.disabled=false;
-
 }
 
 
