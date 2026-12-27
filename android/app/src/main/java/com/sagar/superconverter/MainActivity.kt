@@ -6,6 +6,9 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import androidx.webkit.WebViewAssetLoader
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.ValueCallback
@@ -32,6 +35,11 @@ class MainActivity : ComponentActivity() {
         filePathCallback = null
     }
     private val appUrl = "https://sagar7869.github.io/super-converter-sagar/"
+    private val assetLoader by lazy {
+        WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+    }
 
     private val scannerLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -73,6 +81,14 @@ class MainActivity : ComponentActivity() {
                 filePathCallback: ValueCallback<Array<android.net.Uri>>?,
                 fileChooserParams: FileChooserParams?
             ): Boolean {
+                // The Smart Scan camera input has capture="environment". Route it to
+                // ML Kit instead of Android's document picker (which looks like file selection).
+                if (fileChooserParams?.isCaptureEnabled == true) {
+                    this@MainActivity.filePathCallback?.onReceiveValue(null)
+                    this@MainActivity.filePathCallback = null
+                    startDocumentScanner()
+                    return true
+                }
                 this@MainActivity.filePathCallback?.onReceiveValue(null)
                 this@MainActivity.filePathCallback = filePathCallback
                 val types = fileChooserParams?.acceptTypes
@@ -92,15 +108,32 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                return !url.startsWith("https://sagar7869.github.io/super-converter-sagar/")
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                return assetLoader.shouldInterceptRequest(request.url)
+                    ?: super.shouldInterceptRequest(view, request)
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url.toString()
+                return !(url.startsWith("https://sagar7869.github.io/super-converter-sagar/") ||
+                    url.startsWith("https://appassets.androidplatform.net/assets/"))
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                if (url.startsWith(appUrl)) {
+                    view.evaluateJavascript(
+                        "(function(){if(document.getElementById('tab-pdfeditor-native'))return;var g=document.querySelector('.tool-grid');if(!g)return;var b=document.createElement('button');b.id='tab-pdfeditor-native';b.className='tool-card';b.type='button';b.textContent='✏️ Edit PDF';b.addEventListener('click',function(){location.href='https://appassets.androidplatform.net/assets/pdf-editor.html'});g.appendChild(b);})();",
+                        null
+                    )
+                }
             }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(
                 webView,
                 "SuperConverterNative",
-                setOf("https://sagar7869.github.io")
+                setOf("https://sagar7869.github.io", "https://appassets.androidplatform.net")
             ) { _, message, sourceOrigin, isMainFrame, _ ->
                 if (isMainFrame && sourceOrigin.host == "sagar7869.github.io" && message.data == "launchScanner") {
                     runOnUiThread { startDocumentScanner() }
