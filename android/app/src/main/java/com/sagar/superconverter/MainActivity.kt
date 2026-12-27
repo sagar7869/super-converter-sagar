@@ -1,0 +1,136 @@
+package com.sagar.superconverter
+
+import android.content.ContentValues
+import android.os.Bundle
+import android.provider.MediaStore
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import org.json.JSONObject
+
+class MainActivity : ComponentActivity() {
+    private lateinit var webView: WebView
+    private val appUrl = "https://sagar7869.github.io/super-converter-sagar/"
+
+    private val scannerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode != RESULT_OK) {
+            notifyWeb("scanCancelled", "{}")
+            return@registerForActivityResult
+        }
+        try {
+            val scan = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
+            val pdfUri = scan?.pdf?.uri
+            if (pdfUri == null) {
+                notifyWeb("scanFailed", JSONObject.quote("No PDF was returned by the scanner."))
+                return@registerForActivityResult
+            }
+            val saved = savePdfToDownloads(pdfUri)
+            val payload = JSONObject()
+                .put("name", saved.first)
+                .put("uri", saved.second)
+                .put("pages", scan.pdf?.pageCount ?: 0)
+            notifyWeb("scanCompleted", payload.toString())
+        } catch (error: Exception) {
+            notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Unable to save scanned PDF."))
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        webView = WebView(this)
+        webView.settings.javaScriptEnabled = true
+        webView.settings.domStorageEnabled = true
+        webView.settings.allowFileAccess = false
+        webView.settings.allowContentAccess = false
+        webView.settings.javaScriptCanOpenWindowsAutomatically = false
+        webView.webChromeClient = WebChromeClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                return !url.startsWith("https://sagar7869.github.io/super-converter-sagar/")
+            }
+        }
+        webView.addJavascriptInterface(NativeBridge(), "SuperConverterNative")
+        setContentView(webView)
+        webView.loadUrl(appUrl)
+    }
+
+    inner class NativeBridge {
+        @JavascriptInterface
+        fun launchScanner() {
+            runOnUiThread { startDocumentScanner() }
+        }
+    }
+
+    private fun startDocumentScanner() {
+        val options = GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(true)
+            .setPageLimit(100)
+            .setResultFormats(
+                GmsDocumentScannerOptions.RESULT_FORMAT_PDF,
+                GmsDocumentScannerOptions.RESULT_FORMAT_JPEG
+            )
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .build()
+
+        GmsDocumentScanning.getClient(options)
+            .getStartScanIntent(this)
+            .addOnSuccessListener { intentSender ->
+                scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+            }
+            .addOnFailureListener { error ->
+                notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Scanner could not start."))
+            }
+    }
+
+    private fun savePdfToDownloads(sourceUri: android.net.Uri): Pair<String, String> {
+        val name = "SuperScan_" + System.currentTimeMillis() + ".pdf"
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download/Super Converter")
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val destination = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Could not create the PDF in Downloads.")
+        try {
+            val input = contentResolver.openInputStream(sourceUri) ?: error("Could not read scanned PDF.")
+            input.use { source ->
+                contentResolver.openOutputStream(destination)?.use { output ->
+                    source.copyTo(output)
+                } ?: error("Could not write scanned PDF.")
+            }
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            contentResolver.update(destination, values, null, null)
+            return name to destination.toString()
+        } catch (error: Exception) {
+            contentResolver.delete(destination, null, null)
+            throw error
+        }
+    }
+
+    private fun notifyWeb(callback: String, json: String) {
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "window.SuperConverterNativeResult && window.SuperConverterNativeResult('" + callback + "', " + json + ");",
+                    null
+                )
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    }
+}
