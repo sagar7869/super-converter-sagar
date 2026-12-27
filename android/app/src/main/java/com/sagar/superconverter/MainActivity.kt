@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
                 super.onPageFinished(view, url)
                 if (url.startsWith(appUrl)) {
                     view.evaluateJavascript(
-                        "(function(){if(document.getElementById('tab-pdfeditor-native'))return;var g=document.querySelector('.tool-grid');if(!g)return;var b=document.createElement('button');b.id='tab-pdfeditor-native';b.className='tool-card';b.type='button';b.textContent='✏️ Edit PDF';b.addEventListener('click',function(){location.href='https://appassets.androidplatform.net/assets/pdf-editor.html'});g.appendChild(b);})();",
+                        "(function(){var scan=document.getElementById('panel-scan');if(scan&&!document.getElementById('native-scan-status')){var s=document.createElement('div');s.id='native-scan-status';s.className='tool-desc';s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.style.marginTop='8px';var camera=scan.querySelector('.camera-box');if(camera)camera.insertAdjacentElement('afterend',s);else scan.appendChild(s);}if(!document.getElementById('tab-pdfeditor-native')){var g=document.querySelector('.tool-grid');if(g){var b=document.createElement('button');b.id='tab-pdfeditor-native';b.className='tool-card';b.type='button';b.textContent='✏️ Edit PDF';b.addEventListener('click',function(){location.href='https://appassets.androidplatform.net/assets/pdf-editor.html'});g.appendChild(b);}}})();",
                         null
                     )
                 }
