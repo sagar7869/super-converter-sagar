@@ -3,10 +3,11 @@ package com.sagar.superconverter
 import android.content.ContentValues
 import android.os.Bundle
 import android.provider.MediaStore
-import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import androidx.activity.ComponentActivity
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,16 +59,19 @@ class MainActivity : ComponentActivity() {
                 return !url.startsWith("https://sagar7869.github.io/super-converter-sagar/")
             }
         }
-        webView.addJavascriptInterface(NativeBridge(), "SuperConverterNative")
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(
+                webView,
+                "SuperConverterNative",
+                setOf("https://sagar7869.github.io")
+            ) { _, message, sourceOrigin, isMainFrame, _ ->
+                if (isMainFrame && sourceOrigin.host == "sagar7869.github.io" && message == "launchScanner") {
+                    runOnUiThread { startDocumentScanner() }
+                }
+            }
+        }
         setContentView(webView)
         webView.loadUrl(appUrl)
-    }
-
-    inner class NativeBridge {
-        @JavascriptInterface
-        fun launchScanner() {
-            runOnUiThread { startDocumentScanner() }
-        }
     }
 
     private fun startDocumentScanner() {
