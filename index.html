@@ -1674,7 +1674,7 @@ SMART SCAN
 <div id="panel-scan" class="panel hidden">
 
     <div class="camera-box"
-         onclick="document.getElementById('camera-input').click()">
+         onclick="openSmartScanCamera()">
 
         <div class="camera-icon">
             📸
@@ -1697,6 +1697,8 @@ SMART SCAN
             onchange="handleScanFile(this.files[0])">
 
     </div>
+
+    <div id="native-scan-status" class="tool-desc" role="status" aria-live="polite" style="margin-top:8px"></div>
 
     <button
         class="primary-btn"
@@ -2701,6 +2703,28 @@ function compressImage(
 SCAN INPUT
 ===================================================== */
 
+function openSmartScanCamera(){
+    // Use the native scanner inside Android; keep the browser camera as fallback.
+    if(window.SuperConverterNative && typeof window.SuperConverterNative.launchScanner === "function"){
+        const status=document.getElementById("native-scan-status");
+        if(status) status.innerText="Opening native document scanner…";
+        window.SuperConverterNative.launchScanner();
+        return;
+    }
+    document.getElementById("camera-input").click();
+}
+
+window.SuperConverterNativeResult=function(type,data){
+    const status=document.getElementById("native-scan-status");
+    if(!status)return;
+    if(type==="scanCompleted" && data){
+        status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in Downloads / Super Converter ("+(data.pages||"")+" pages).";
+    }else if(type==="scanFailed"){
+        status.innerText="Scanner error: "+String(data||"Please try again.");
+    }else if(type==="scanCancelled"){
+        status.innerText="Scan cancelled. You can start a new scan anytime.";
+    }
+};
 function handleScanFile(file){
 
     if(!file)return;
