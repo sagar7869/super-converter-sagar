@@ -73,7 +73,9 @@ class MainActivity : ComponentActivity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
+        // Android's document picker returns user-granted content:// URIs.
+        // WebView must be allowed to read those selected documents.
+        webView.settings.allowContentAccess = true
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
