@@ -2705,10 +2705,10 @@ SCAN INPUT
 
 function openSmartScanCamera(){
     // Use the native scanner inside Android; keep the browser camera as fallback.
-    if(window.SuperConverterNative && typeof window.SuperConverterNative.launchScanner === "function"){
+    if(window.SuperConverterNative && typeof window.SuperConverterNative.postMessage === "function"){
         const status=document.getElementById("native-scan-status");
         if(status) status.innerText="Opening native document scanner…";
-        window.SuperConverterNative.launchScanner();
+        window.SuperConverterNative.postMessage("launchScanner");
         return;
     }
     document.getElementById("camera-input").click();
