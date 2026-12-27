@@ -8,6 +8,8 @@ import android.provider.MediaStore
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient.FileChooserParams
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import androidx.activity.ComponentActivity
@@ -22,6 +24,13 @@ import java.io.FileOutputStream
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private var filePathCallback: ValueCallback<Array<android.net.Uri>>? = null
+    private val filePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        filePathCallback?.onReceiveValue(uris.toTypedArray())
+        filePathCallback = null
+    }
     private val appUrl = "https://sagar7869.github.io/super-converter-sagar/"
 
     private val scannerLauncher = registerForActivityResult(
@@ -58,7 +67,30 @@ class MainActivity : ComponentActivity() {
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<android.net.Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                this@MainActivity.filePathCallback?.onReceiveValue(null)
+                this@MainActivity.filePathCallback = filePathCallback
+                val types = fileChooserParams?.acceptTypes
+                    ?.flatMap { it.split(",") }
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?.toTypedArray()
+                    ?.takeIf { it.isNotEmpty() } ?: arrayOf("*/*")
+                return try {
+                    filePickerLauncher.launch(types)
+                    true
+                } catch (error: Exception) {
+                    this@MainActivity.filePathCallback?.onReceiveValue(null)
+                    this@MainActivity.filePathCallback = null
+                    false
+                }
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
                 return !url.startsWith("https://sagar7869.github.io/super-converter-sagar/")
