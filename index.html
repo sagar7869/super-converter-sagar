@@ -78,14 +78,11 @@
       // Register the callback BEFORE inserting the script to avoid missing that event.
       window.Module = window.Module || {};
       const previous = window.Module.onRuntimeInitialized;
-      window.Module.onRuntimeInitialized = function(){
+      const onRuntimeReady = function(){
         if(typeof previous === "function") previous();
         if(window.cv && window.cv.Mat) finish();
-        else setTimeout(function(){
-          if(window.cv && window.cv.Mat) finish();
-          else finish(new Error("Smart Scan automatic detection is unavailable. You can crop the page manually."));
-        },250);
       };
+      window.Module.onRuntimeInitialized = onRuntimeReady;
 
       script = document.createElement("script");
       script.src = "https://docs.opencv.org/4.9.0/opencv.js";
@@ -94,7 +91,15 @@
         finish(new Error("Smart Scan automatic detection is unavailable. You can crop the page manually."));
       };
       script.onload = function(){
-        if(window.cv && window.cv.Mat) finish();
+        if(window.cv && window.cv.Mat){ finish(); return; }
+        // Some OpenCV builds expose the runtime callback on cv rather than Module.
+        if(window.cv){
+          const previousCvReady = window.cv.onRuntimeInitialized;
+          window.cv.onRuntimeInitialized = function(){
+            if(typeof previousCvReady === "function") previousCvReady();
+            if(window.cv && window.cv.Mat) finish();
+          };
+        }
       };
       document.head.appendChild(script);
     });
