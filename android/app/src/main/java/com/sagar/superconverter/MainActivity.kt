@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 "SuperConverterNative",
                 setOf("https://sagar7869.github.io")
             ) { _, message, sourceOrigin, isMainFrame, _ ->
-                if (isMainFrame && sourceOrigin.host == "sagar7869.github.io" && message == "launchScanner") {
+                if (isMainFrame && sourceOrigin.host == "sagar7869.github.io" && message.data == "launchScanner") {
                     runOnUiThread { startDocumentScanner() }
                 }
             }
