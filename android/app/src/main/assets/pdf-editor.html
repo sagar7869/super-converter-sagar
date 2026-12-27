@@ -12,7 +12,7 @@
 <div class="status" id="status">Open a PDF to start editing. Your file stays on this device.</div>
 <div class="stage"><div id="pageWrap" class="page" hidden><canvas id="pdfCanvas"></canvas><canvas id="overlay" class="overlay"></canvas></div><div id="empty" class="hint">Choose a PDF file. You can add text, highlight areas, draw, add images or a signature, and manage pages.</div></div>
 <p class="hint">Privacy: editing happens in your browser. No PDF is uploaded to a server. Text and annotations added here are saved as new PDF objects.</p>
-<div class="notice">Original PDF text replacement/editing is not supported in this first editor build. PDF text is often stored as positioned drawing commands or embedded subset fonts; this editor preserves the original page and lets you cover/annotate it with new content. For a clean correction, add a white rectangle first (highlight tool is transparent only) and then add replacement text.</div>
+<div class="notice">Original PDF text replacement/editing is not supported in this first editor build. PDF text is often stored as positioned drawing commands or embedded subset fonts; this editor preserves the original page and lets you cover/annotate it with new content. For a visual correction, use Whiteout to cover the old text, then add replacement text. This covers the original content visually; it does not remove the underlying PDF text data.</div>
 </main>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
