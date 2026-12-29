@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         filePathCallback?.onReceiveValue(uris.toTypedArray())
         filePathCallback = null
     }
-    private val appUrl = "https://appassets.androidplatform.net/assets/"
+    private val appUrl = "https://sagar7869.github.io/super-converter-sagar/"
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -194,7 +194,17 @@ class MainActivity : ComponentActivity() {
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                return assetLoader.shouldInterceptRequest(request.url)
+                val requested = request.url
+                // Keep the GitHub Pages origin for Google Identity while serving
+                // same-origin vendor URLs from APK assets (including Web Workers/WASM).
+                if (requested.host == "sagar7869.github.io" &&
+                    requested.path.startsWith("/super-converter-sagar/vendor/")
+                ) {
+                    val assetPath = requested.path.substringAfter("/super-converter-sagar/")
+                    val localUrl = android.net.Uri.parse("https://appassets.androidplatform.net/assets/$assetPath")
+                    return assetLoader.shouldInterceptRequest(localUrl)
+                }
+                return assetLoader.shouldInterceptRequest(requested)
                     ?: super.shouldInterceptRequest(view, request)
             }
 
@@ -245,9 +255,9 @@ class MainActivity : ComponentActivity() {
             WebViewCompat.addWebMessageListener(
                 webView,
                 "SuperConverterNative",
-                setOf("https://appassets.androidplatform.net")
+                setOf("https://sagar7869.github.io", "https://appassets.androidplatform.net")
             ) { _, message, sourceOrigin, isMainFrame, _ ->
-                if (isMainFrame && sourceOrigin.host == "appassets.androidplatform.net") {
+                if (isMainFrame && (sourceOrigin.host == "sagar7869.github.io" || sourceOrigin.host == "appassets.androidplatform.net")) {
                     when {
                         message.data == "launchScanner" -> runOnUiThread { startDocumentScanner() }
                         message.data?.startsWith("saveScannedPdf:") == true -> {
