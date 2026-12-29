@@ -8,6 +8,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
@@ -87,7 +88,7 @@ class MainActivity : ComponentActivity() {
             ) { panelValue ->
                 try {
                     val activePanel = panelValue?.trim('"') ?: "scan"
-                    if (activePanel == "scan") pendingScanPdfUri = pdfUri
+                    pendingScanPdfUri = if (activePanel == "scan") pdfUri else null
                     pages.forEachIndexed { index, page ->
                         try {
                             val pagePayload = JSONObject()
@@ -118,7 +119,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(11, 17, 32)
+        window.navigationBarColor = Color.rgb(11, 17, 32)
         webView = WebView(this)
+        webView.setBackgroundColor(Color.rgb(11, 17, 32))
+        webView.overScrollMode = WebView.OVER_SCROLL_NEVER
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = false
@@ -255,7 +260,9 @@ class MainActivity : ComponentActivity() {
                               if(type==='scanFailed'){
                                 var jpgFail=document.getElementById('panel-jpgpdf');
                                 if(jpgFail&&!jpgFail.classList.contains('hidden')){if(typeof extraStatus==='function')extraStatus('jpgpdf','❌ Scanner error: '+String(data||'Please try again.'));return;}
-                                if(status)status.innerText='Scanner error: '+String(data||'Please try again.');
+                                if(status)status.innerText='Scanner/save error: '+String(data||'Please try again.');
+                                var saveBtn=document.getElementById('save-pdf-btn');
+                                if(saveBtn){saveBtn.disabled=false;saveBtn.innerText='💾 SAVE AS PDF';}
                                 return;
                               }
                               if(type==='scanCancelled'){
