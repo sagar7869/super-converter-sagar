@@ -33,10 +33,10 @@ jobs:
           const vm = require('vm');
           for (const file of ['index.html', 'pdf-editor.html']) {
             const html = fs.readFileSync(file, 'utf8');
-            const tags = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+            const tags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
             let checked = 0;
             for (const [, attrs, source] of tags) {
-              if (/\\bsrc\\s*=/.test(attrs) || !source.trim()) continue;
+              if (/\bsrc\s*=/.test(attrs) || !source.trim()) continue;
               new vm.Script(source, { filename: file + ':inline-' + (++checked) });
             }
             console.log(file + ': ' + checked + ' inline script(s) passed syntax check');
