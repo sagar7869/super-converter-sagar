@@ -354,11 +354,18 @@ class MainActivity : ComponentActivity() {
         val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
         val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, options)
             ?: error("Could not decode scanned page image.")
-        val scaled = if (maxOf(bitmap.width, bitmap.height) > maxSide) {
-            val factor = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
-            Bitmap.createScaledBitmap(bitmap, (bitmap.width * factor).toInt().coerceAtLeast(1),
-                (bitmap.height * factor).toInt().coerceAtLeast(1), true).also { if (it !== bitmap) bitmap.recycle() }
-        } else bitmap
+        val scaled = try {
+            if (maxOf(bitmap.width, bitmap.height) > maxSide) {
+                val factor = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
+                Bitmap.createScaledBitmap(bitmap, (bitmap.width * factor).toInt().coerceAtLeast(1),
+                    (bitmap.height * factor).toInt().coerceAtLeast(1), true).also {
+                    if (it !== bitmap) bitmap.recycle()
+                }
+            } else bitmap
+        } catch (error: Exception) {
+            bitmap.recycle()
+            throw error
+        }
         val output = ByteArrayOutputStream()
         try {
             scaled.compress(Bitmap.CompressFormat.JPEG, 86, output)
