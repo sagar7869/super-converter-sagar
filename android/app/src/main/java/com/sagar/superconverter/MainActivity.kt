@@ -145,7 +145,58 @@ class MainActivity : ComponentActivity() {
                 super.onPageFinished(view, url)
                 if (url.startsWith(appUrl)) {
                     view.evaluateJavascript(
-                        "(function(){var scan=document.getElementById('panel-scan');if(scan&&!document.getElementById('native-scan-status')){var s=document.createElement('div');s.id='native-scan-status';s.className='tool-desc';s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.style.marginTop='8px';var camera=scan.querySelector('.camera-box');if(camera)camera.insertAdjacentElement('afterend',s);else scan.appendChild(s);}if(!document.getElementById('tab-pdfeditor-native')){var g=document.querySelector('.tool-grid');if(g){var b=document.createElement('button');b.id='tab-pdfeditor-native';b.className='tool-card';b.type='button';b.textContent='✏️ Edit PDF';b.addEventListener('click',function(){location.href='https://appassets.androidplatform.net/assets/pdf-editor.html'});g.appendChild(b);}}})();",
+                        """
+                        (function(){
+                          var scan=document.getElementById('panel-scan');
+                          if(scan&&!document.getElementById('native-scan-status')){
+                            var s=document.createElement('div');
+                            s.id='native-scan-status';s.className='tool-desc';
+                            s.setAttribute('role','status');s.setAttribute('aria-live','polite');
+                            s.style.marginTop='8px';
+                            var camera=scan.querySelector('.camera-box');
+                            if(camera)camera.insertAdjacentElement('afterend',s);else scan.appendChild(s);
+                          }
+                          // Older published web pages only receive the final native PDF
+                          // callback. Bridge each JPEG page into the existing thumbnail/PDF flow.
+                          if(!window.__nativeScanPageHandlerV2){
+                            var previous=window.SuperConverterNativeResult;
+                            window.SuperConverterNativeResult=function(type,data){
+                              var status=document.getElementById('native-scan-status');
+                              if(type==='scanPage'&&data&&data.dataUrl){
+                                try{
+                                  var encoded=data.dataUrl.split(',')[1]||'';
+                                  var binary=atob(encoded),bytes=new Uint8Array(binary.length);
+                                  for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+                                  var pageUrl=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+                                  if(typeof scannedPages!=='undefined')scannedPages.push(pageUrl);
+                                  if(typeof renderPages==='function')renderPages();
+                                  if(status)status.innerText='Importing scanned pages… '+(data.index||'')+'/'+(data.total||'');
+                                }catch(error){if(status)status.innerText='Could not import scan preview: '+(error.message||error);}
+                                return;
+                              }
+                              if(type==='scanCompleted'&&data){
+                                if(typeof previous==='function')previous(type,data);
+                                if(typeof renderPages==='function')renderPages();
+                                var count=(typeof scannedPages!=='undefined')?scannedPages.length:0;
+                                if(status)status.innerText='✓ '+(data.name||'Scanned PDF')+' saved in '+(data.location||'Downloads')+' · '+count+' page preview(s) ready. You can scan again or save a PDF below.';
+                                return;
+                              }
+                              if(typeof previous==='function')previous(type,data);
+                            };
+                            window.__nativeScanPageHandlerV2=true;
+                          }
+                          if(!document.getElementById('tab-pdfeditor-native')){
+                            var g=document.querySelector('.tool-grid');
+                            if(g){
+                              var b=document.createElement('button');
+                              b.id='tab-pdfeditor-native';b.className='tool-card';b.type='button';
+                              b.textContent='✏️ Edit PDF';
+                              b.addEventListener('click',function(){location.href='https://appassets.androidplatform.net/assets/pdf-editor.html'});
+                              g.appendChild(b);
+                            }
+                          }
+                        })();
+                        """.trimIndent(),
                         null
                     )
                 }
