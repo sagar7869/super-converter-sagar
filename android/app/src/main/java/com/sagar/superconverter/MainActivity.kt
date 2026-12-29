@@ -212,6 +212,30 @@ class MainActivity : ComponentActivity() {
                           if(scan)bindNativeScannerButton(scan.querySelector('.camera-box[onclick*="camera-input"]'),'camera-input');
                           var jpgPanel=document.getElementById('panel-jpgpdf');
                           if(jpgPanel)bindNativeScannerButton(jpgPanel.querySelector('.jpgpdf-camera-btn'),'jpgpdf-camera-input');
+                          // Keep the Android WebView visually stable instead of flashing
+                          // entrance/shimmer animations while the published page initializes.
+                          if(!document.getElementById('android-stable-ui-style')){
+                            var stableStyle=document.createElement('style');
+                            stableStyle.id='android-stable-ui-style';
+                            stableStyle.textContent='html,body{background-color:#0b1120!important;transition:none!important} .tool-card,.panel,.options-panel,.extra-drop,.camera-box,.save-box,.output-modal-box{animation:none!important;transition:box-shadow .18s ease,border-color .18s ease!important} .drop-zone:before,.extra-drop:before{animation:none!important;opacity:0!important}';
+                            document.head.appendChild(stableStyle);
+                          }
+                          // Published web UI may be older than this APK. Override only
+                          // Smart Scan save so Next previews pages and Save asks for a name.
+                          window.saveScannedPDF=async function(){
+                            if(!window.scannedPages||!window.scannedPages.length){alert('Please scan at least one page.');return;}
+                            var filename=await window.v16AskName('Save Scanned PDF','Enter the file name for your scanned PDF.','HD_Scanned_Document');
+                            if(!filename)return;
+                            var btn=document.getElementById('save-pdf-btn');
+                            if(btn){btn.disabled=true;btn.innerText='Saving PDF…';}
+                            var status=document.getElementById('native-scan-status');
+                            if(status)status.innerText='Saving '+filename+'.pdf to Downloads…';
+                            try{window.SuperConverterNative.postMessage('saveScannedPdf:'+filename);}
+                            catch(error){
+                              if(btn){btn.disabled=false;btn.innerText='💾 SAVE AS PDF';}
+                              if(status)status.innerText='Save failed: '+(error.message||error);
+                            }
+                          };
                           // Older published web pages only receive the final native PDF
                           // callback. Bridge each JPEG page into the existing thumbnail/PDF flow.
                           if(!window.__nativeScanPageHandlerV2){
@@ -269,6 +293,12 @@ class MainActivity : ComponentActivity() {
                                 var jpgCancel=document.getElementById('panel-jpgpdf');
                                 if(jpgCancel&&!jpgCancel.classList.contains('hidden')){if(typeof extraStatus==='function')extraStatus('jpgpdf','Scan cancelled.');return;}
                                 if(status)status.innerText='Scan cancelled. You can start a new scan anytime.';
+                                return;
+                              }
+                              if(type==='scanSaved'){
+                                if(status)status.innerText='✓ '+(data.name||'Scanned PDF')+' saved in '+(data.location||'Downloads')+'. A notification will appear if notifications are allowed.';
+                                var savedBtn=document.getElementById('save-pdf-btn');
+                                if(savedBtn){savedBtn.disabled=false;savedBtn.innerText='💾 SAVE AS PDF';}
                                 return;
                               }
                               if(typeof previous==='function')previous(type,data);
