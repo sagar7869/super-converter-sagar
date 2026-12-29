@@ -6615,25 +6615,41 @@ function parseRequestedPages(spec,total){
 
 async function pdfToJPG(){
  const f=selectedFile("pdfjpg-input");if(!f){alert("Select PDF first.");return;}
+ let loadingTask=null,pdf=null;
  try{
-  if(!window.pdfjsLib)throw new Error("PDF rendering library did not load. Reload with internet access.");
-  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+  if(!window.pdfjsLib)throw new Error("PDF rendering library is unavailable. Reopen the app and try again.");
+  loadingTask=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())});
+  pdf=await loadingTask.promise;
   const pages=parseRequestedPages(document.getElementById("pdfjpg-pages")?.value,pdf.numPages);
-  const scale=Number(document.getElementById("pdfjpg-quality")?.value||1.5);
+  const requestedScale=Number(document.getElementById("pdfjpg-quality")?.value||1.5);
   const format=document.getElementById("pdfjpg-format")?.value==="png"?"image/png":"image/jpeg";
   const ext=format==="image/png"?"png":"jpg";
   for(let k=0;k<pages.length;k++){
    const i=pages[k];extraStatus("pdfjpg","Rendering page "+i+"/"+pdf.numPages+" ("+(k+1)+"/"+pages.length+")…");
-   const p=await pdf.getPage(i),v=p.getViewport({scale});
-   const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
-   const ctx=c.getContext("2d",{alpha:false});if(format==="image/jpeg"){ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);}
-   await p.render({canvasContext:ctx,viewport:v}).promise;
-   const blob=await new Promise(resolve=>c.toBlob(resolve,format,format==="image/jpeg" ? .92 : undefined));
-   if(!blob)throw new Error("Could not export page "+i+".");
-   dlBlob(blob,f.name.replace(/\.pdf$/i,"")+"-page-"+i+"."+ext);c.width=1;c.height=1;
+   const page=await pdf.getPage(i);let canvas=null;
+   try{
+    const base=page.getViewport({scale:1});
+    const safeScale=Math.min(requestedScale,Math.sqrt(16000000/(base.width*base.height)));
+    const viewport=page.getViewport({scale:Math.max(.25,safeScale)});
+    canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    const ctx=canvas.getContext("2d",{alpha:false});
+    if(format==="image/jpeg"){ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);}
+    await page.render({canvasContext:ctx,viewport}).promise;
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,format,format==="image/jpeg"?.92:undefined));
+    if(!blob)throw new Error("Could not export page "+i+".");
+    dlBlob(blob,f.name.replace(/\.pdf$/i,"")+"-page-"+i+"."+ext);
+   }finally{
+    if(canvas){canvas.width=0;canvas.height=0;canvas.remove();}
+    try{page.cleanup()}catch(_){}
+   }
   }
   extraStatus("pdfjpg","✅ "+pages.length+" page(s) converted to "+ext.toUpperCase()+".");
- }catch(e){extraStatus("pdfjpg","❌ "+escapeHTML(e.message||e));}
+ }catch(e){
+  extraStatus("pdfjpg","❌ "+escapeHTML(e?.message||String(e)));
+ }finally{
+  if(pdf){try{await pdf.cleanup()}catch(_){}}
+  if(loadingTask){try{await loadingTask.destroy()}catch(_){}}
+ }
 }
 function addJpgPdfCameraPhoto(fileList){
  const incoming=Array.from(fileList||[]).filter(f=>f&&f.type&&f.type.startsWith("image/"));
