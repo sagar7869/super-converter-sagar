@@ -1,6 +1,8 @@
 name: Signed Android release
 
-"on":
+on:
+  push:
+    branches: ["__manual_dispatch_only__"]
   workflow_dispatch:
     inputs:
       version_code:
@@ -24,6 +26,7 @@ permissions:
 
 jobs:
   signed-release:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Validate signing secrets
