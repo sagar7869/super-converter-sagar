@@ -1241,7 +1241,7 @@ body{background:radial-gradient(circle at 20% 0%,rgba(99,102,241,.10),transparen
 <style id="smart-scan-jpgpdf-parity">
 #panel-scan{padding:14px!important;text-align:left}
 #panel-scan .smart-scan-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 12px}
-#panel-scan .smart-scan-actions button{min-width:0;min-height:82px;padding:12px 8px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:800}
+#panel-scan .smart-scan-actions button{min-width:0;min-height:76px;padding:12px 8px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:800}
 #panel-scan .smart-scan-actions button small{font-size:10px;font-weight:500;opacity:.78}
 #panel-scan .smart-scan-status{margin:8px 0 12px;padding:9px 11px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.035);text-align:left}
 #panel-scan .scan-heading{margin:14px 0 8px}
@@ -1700,6 +1700,8 @@ SMART SCAN
 ===================================================== -->
 
 <div id="panel-scan" class="panel hidden">
+
+    <p class="tool-desc">Capture or select document pages, edit each page, then create a PDF. Scanning and PDF creation are processed on this device.</p>
 
     <div class="smart-scan-actions jpgpdf-source-actions">
         <button id="smart-scan-camera-btn" type="button" class="primary-btn jpgpdf-camera-btn smart-scan-camera-btn" onclick="openSmartScanCamera()">
