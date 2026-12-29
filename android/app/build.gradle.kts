@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.sagar.superconverter"
     compileSdk = 36
+    buildFeatures { buildConfig = true }
     defaultConfig {
         applicationId = "com.sagar.superconverter"
         // ML Kit Document Scanner requires API 23 or newer; Play Store release targets Android 16 (API 36).
@@ -37,7 +38,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+        }
         getByName("release") {
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-4645956294209477/7060555027\"")
             isMinifyEnabled = false
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
@@ -54,4 +59,5 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    implementation("com.google.android.gms:play-services-ads:25.6.0")
 }
