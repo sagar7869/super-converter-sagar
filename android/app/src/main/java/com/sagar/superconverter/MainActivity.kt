@@ -73,52 +73,73 @@ class MainActivity : ComponentActivity() {
     private val scannerLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        scannerStarting = false
         if (result.resultCode != RESULT_OK) {
+            scannerStarting = false
             notifyWeb("scanCancelled", "{}")
             return@registerForActivityResult
         }
         try {
             val scan = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
             val pages = scan?.pages.orEmpty()
-            // JPEG-only capture is converted to PDF locally after page review.
+            // Keep the scanner locked until every page has reached WebView. Serial
+            // delivery avoids queuing several large base64 images at once.
             webView.evaluateJavascript(
                 "(function(){var p=document.getElementById('panel-jpgpdf');return p&&!p.classList.contains('hidden')?'jpgpdf':'scan';})()"
             ) { panelValue ->
-                try {
-                    val activePanel = panelValue?.trim('"') ?: "scan"
-                    pendingScanPdfUri = null
-                    val totalPages = pages.size
-                    if (totalPages <= 0) error("The scanner returned no page images. Please try scanning again.")
-                    for (index in 0 until totalPages) {
+                val activePanel = panelValue?.trim('"') ?: "scan"
+                pendingScanPdfUri = null
+                val totalPages = pages.size
+                if (totalPages <= 0) {
+                    scannerStarting = false
+                    notifyWeb("scanFailed", JSONObject.quote("The scanner returned no page images. Please try scanning again."))
+                    return@evaluateJavascript
+                }
+                fun deliverPage(index: Int) {
+                    if (index >= totalPages) {
+                        val payload = JSONObject()
+                            .put("name", "Scanned pages ready")
+                            .put("uri", "")
+                            .put("location", "Not saved yet")
+                            .put("pages", totalPages)
+                            .put("importedPages", totalPages)
+                            .put("targetPanel", activePanel)
+                        notifyWeb("scanCompleted", payload.toString())
+                        scannerStarting = false
+                        return
+                    }
+                    Thread {
                         try {
-                            // The scanner now returns JPEG page images only. The app
-                            // assembles the reviewed images into a PDF after capture.
                             val preview = pageImageDataUrl(pages[index].imageUri)
                             val pagePayload = JSONObject()
                                 .put("index", index + 1)
                                 .put("total", totalPages)
                                 .put("dataUrl", preview)
-                            notifyWeb("scanPage", pagePayload.toString())
+                            runOnUiThread {
+                                if (!::webView.isInitialized || isFinishing) {
+                                    scannerStarting = false
+                                    return@runOnUiThread
+                                }
+                                webView.evaluateJavascript(
+                                    "window.SuperConverterNativeResult && window.SuperConverterNativeResult('scanPage', ${pagePayload});"
+                                ) {
+                                    deliverPage(index + 1)
+                                }
+                            }
                         } catch (pageError: Exception) {
                             android.util.Log.e("SuperConverter", "Could not render scanned page ${index + 1}", pageError)
-                            throw pageError
+                            runOnUiThread {
+                                scannerStarting = false
+                                notifyWeb("scanFailed", JSONObject.quote(pageError.message ?: "Unable to import scanned page."))
+                            }
                         }
-                    }
-                    val payload = JSONObject()
-                        .put("name", "Scanned pages ready")
-                        .put("uri", "")
-                        .put("location", "Not saved yet")
-                        .put("pages", totalPages)
-                        .put("importedPages", totalPages)
-                        .put("targetPanel", activePanel)
-                    notifyWeb("scanCompleted", payload.toString())
-                } catch (error: Exception) {
-                    notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Unable to finish scan."))
+                    }.start()
                 }
+                deliverPage(0)
             }
         } catch (error: Exception) {
-            notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Unable to save scanned PDF."))
+            scannerStarting = false
+            android.util.Log.e("SuperConverter", "Document scanner result processing failed", error)
+            notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Unable to finish scan."))
         }
     }
 
