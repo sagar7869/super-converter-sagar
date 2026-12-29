@@ -18,7 +18,6 @@ const APP_SHELL = [
   './vendor/xlsx.full.min.js',
   './vendor/tesseract.min.js',
   './vendor/opencv.js',
-  './vendor/opencv_js.wasm',
   './vendor/tesseract/worker.min.js',
   './vendor/tesseract/tesseract-core-simd-lstm.wasm.js',
   './vendor/tesseract/tesseract-core-simd-lstm.wasm',
