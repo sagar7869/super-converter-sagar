@@ -5544,6 +5544,7 @@ async function buildCompressedPDF(
 
         c.width=1;
         c.height=1;
+        try { page.cleanup(); } catch (_) {}
 
         await sleep(10);
 
@@ -5608,6 +5609,8 @@ async function executeCompressPDF(){
     filename=filename.replace(/\.pdf$/i,"")+".pdf";
 
     let targetBytes=null;
+    let pdfLoadingTask=null;
+    let pdfJS=null;
     if(selected==="target"){
         try{targetBytes=getCompressTargetBytes();}
         catch(error){alert(error.message);return;}
@@ -5621,7 +5624,8 @@ async function executeCompressPDF(){
     try{
         status.innerText="Loading PDF… ⏳";
         const bytes=await compressPDFFile.arrayBuffer();
-        const pdfJS=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;
+        pdfLoadingTask=pdfjsLib.getDocument({data:new Uint8Array(bytes)});
+        pdfJS=await pdfLoadingTask.promise;
         const totalPages=pdfJS.numPages;
         const originalSize=compressPDFFile.size;
         let finalBlob=null;
@@ -5733,6 +5737,9 @@ async function executeCompressPDF(){
         setCompressProgress(0);
         alert("Compression Error: "+error.message);
         btn.innerText=originalText;
+    }finally{
+        if(pdfJS){try{await pdfJS.cleanup()}catch(_){}}
+        if(pdfLoadingTask){try{await pdfLoadingTask.destroy()}catch(_){}}
     }
     btn.disabled=false;
 }
