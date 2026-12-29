@@ -52,7 +52,7 @@ jobs:
           for (const id of ['smart-scan-camera-btn', 'smart-scan-gallery-btn', 'scanned-grid', 'save-pdf-btn']) {
             if (!app.includes('id="' + id + '"')) throw new Error('Smart Scan UI is missing required element: ' + id);
           }
-          for (const required of ['async function handleGallery(', 'function openSmartScanCamera(', 'function renderPages(', 'window.__nativeScanPdfReady===true', 'saveGeneratedPdf:']) {
+          for (const required of ['async function handleGallery(', 'function openSmartScanCamera(', 'function renderPages(', 'dlBlob(blob,"Smart_Scan.pdf")', 'saveGeneratedPdf:', 'async function finishOutputDownload()']) {
             if (!app.includes(required)) throw new Error('Camera/gallery Smart Scan flow is missing: ' + required);
           }
           const panels = new Set([...app.matchAll(/id="panel-([^"]+)" class="panel/g)].map(m => m[1]));
