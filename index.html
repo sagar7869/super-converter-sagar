@@ -1214,8 +1214,8 @@ VERY SMALL PHONES
 
 /* Modern animated UI — lightweight, no framework dependency */
 :root{--glow:#6366f1;--glow2:#22d3ee}
-body{background:radial-gradient(circle at 20% 0%,rgba(99,102,241,.14),transparent 30%),radial-gradient(circle at 100% 30%,rgba(34,211,238,.08),transparent 28%),#0b1120;transition:background .4s ease}
-.tool-card,.panel,.options-panel,.extra-drop,.camera-box,.save-box,.output-modal-box{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;animation:scpIn .38s ease both}
+body{background:radial-gradient(circle at 20% 0%,rgba(99,102,241,.10),transparent 30%),radial-gradient(circle at 100% 30%,rgba(34,211,238,.05),transparent 28%),#0b1120;transition:none}
+.tool-card,.panel,.options-panel,.extra-drop,.camera-box,.save-box,.output-modal-box{transition:box-shadow .18s ease,border-color .18s ease}
 .tool-card:hover,.extra-drop:hover{transform:translateY(-2px);box-shadow:0 14px 35px rgba(0,0,0,.25),0 0 0 1px rgba(99,102,241,.15)}
 .primary-btn{position:relative;overflow:hidden;transition:transform .18s ease,filter .18s ease,box-shadow .18s ease}
 .primary-btn:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 8px 24px rgba(99,102,241,.18)}
@@ -1223,7 +1223,7 @@ body{background:radial-gradient(circle at 20% 0%,rgba(99,102,241,.14),transparen
 .primary-btn::after{content:"";position:absolute;inset:0;transform:translateX(-120%);background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);transition:transform .5s ease}
 .primary-btn:hover::after{transform:translateX(120%)}
 .drop-zone,.extra-drop{position:relative;overflow:hidden}
-.drop-zone::before,.extra-drop::before{content:"";position:absolute;inset:-1px;background:linear-gradient(120deg,transparent,rgba(99,102,241,.10),transparent);transform:translateX(-100%);animation:scpShimmer 3.8s infinite}
+.drop-zone::before,.extra-drop::before{content:"";position:absolute;inset:-1px;background:linear-gradient(120deg,transparent,rgba(99,102,241,.06),transparent);transform:none;animation:none;pointer-events:none}
 @keyframes scpIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 @keyframes scpShimmer{0%,55%{transform:translateX(-100%)}75%,100%{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -2759,14 +2759,22 @@ window.SuperConverterNativeResult=function(type,data){
             extraStatus("jpgpdf","✓ "+(data.importedPages||0)+" scanned photo(s) added. Review the image list and create the PDF.");
             return;
         }
-        if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+" · "+(scannedPages.length||data.pages||0)+" page(s) ready below. You can scan again or save a new PDF.";
+        if(status)status.innerText="✓ "+(scannedPages.length||data.pages||0)+" page(s) ready. Review thumbnails, scan more pages, then tap SAVE AS PDF. Nothing has been saved yet.";
         renderPages();
+    }else if(type==="scanSaved"){
+        if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+". Download notification sent.";
+        const saveBtn=document.getElementById("save-pdf-btn");
+        if(saveBtn){saveBtn.disabled=false;saveBtn.innerText="💾 SAVE AS PDF";}
     }else if(type==="scanFailed"){
         if(isJpg)extraStatus("jpgpdf","❌ Scanner error: "+String(data||"Please try again."));
         else if(status)status.innerText="Scanner error: "+String(data||"Please try again.");
     }else if(type==="scanCancelled"){
         if(isJpg)extraStatus("jpgpdf","Scan cancelled.");
         else if(status)status.innerText="Scan cancelled. You can start a new scan anytime.";
+    }else if(type==="scanSaved"){
+        if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+". Download notification sent.";
+        const saveBtn=document.getElementById("save-pdf-btn");
+        if(saveBtn){saveBtn.disabled=false;saveBtn.innerText="💾 SAVE AS PDF";}
     }
 };
 function handleScanFile(inputOrFile){
@@ -4711,6 +4719,21 @@ async function saveScannedPDF(){
     const btn=document.getElementById("save-pdf-btn");
     const originalText=btn.innerText;
     btn.disabled=true;
+
+    // Android native scans already return a high-quality multi-page PDF. Keep it
+    // temporary until the user confirms the filename, then save via MediaStore.
+    if(window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==="function"){
+        btn.innerText="Saving PDF…";
+        const status=document.getElementById("native-scan-status");
+        if(status)status.innerText="Saving "+filename+".pdf to Downloads…";
+        try{
+            window.SuperConverterNative.postMessage("saveScannedPdf:"+filename);
+        }catch(error){
+            btn.disabled=false;btn.innerText=originalText;
+            if(status)status.innerText="Save failed: "+(error.message||error);
+        }
+        return;
+    }
 
     try{
         const pdf=await PDFLib.PDFDocument.create();
