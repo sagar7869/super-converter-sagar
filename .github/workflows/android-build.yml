@@ -30,6 +30,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Bundle offline conversion engines
+        run: |
+          bash android/scripts/fetch-offline-assets.sh
+          test -s android/app/src/main/assets/vendor/pdf-lib.min.js
+          test -s android/app/src/main/assets/vendor/pdf.min.js
+          test -s android/app/src/main/assets/vendor/pdf.worker.min.js
+          test -s android/app/src/main/assets/vendor/docx.umd.js
+          test -s android/app/src/main/assets/vendor/pdf-encrypt.umd.js
+          test -s android/app/src/main/assets/vendor/jspdf.umd.min.js
+          test -s android/app/src/main/assets/vendor/html2canvas.min.js
+          test -s android/app/src/main/assets/vendor/mammoth.browser.min.js
+          test -s android/app/src/main/assets/vendor/xlsx.full.min.js
+          test -s android/app/src/main/assets/vendor/tesseract.min.js
+          test -s android/app/src/main/assets/vendor/opencv.js
+          test -s android/app/src/main/assets/vendor/opencv_js.wasm
+          test -s android/app/src/main/assets/vendor/tesseract/worker.min.js
+          test -s android/app/src/main/assets/vendor/tesseract/tesseract-core-simd-lstm.wasm
+          test -s android/app/src/main/assets/vendor/tesseract/lang-data/eng.traineddata.gz
+          test -s android/app/src/main/assets/vendor/tesseract/lang-data/hin.traineddata.gz
       - name: Validate inline JavaScript
         run: |
           node <<'NODE'
