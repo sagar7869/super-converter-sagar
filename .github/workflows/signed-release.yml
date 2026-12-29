@@ -91,8 +91,8 @@ jobs:
           VERSION_CODE: ${{ steps.release.outputs.version_code }}
           VERSION_NAME: ${{ steps.release.outputs.version_name }}
         run: |
-          chmod +x android/gradlew
           cd android
+          chmod +x gradlew
           ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease \
             -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Super-Converter.apk"
