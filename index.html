@@ -2749,13 +2749,13 @@ function handleScanFile(inputOrFile){
     openScanner(file);
 }
 
-function handleGallery(inputOrFiles){
+async function handleGallery(inputOrFiles){
     const input=inputOrFiles && inputOrFiles.files ? inputOrFiles : null;
     const files=Array.from(input ? input.files : (inputOrFiles||[]));
     if(input)input.value="";
     if(!files.length)return;
-    // Import every selected gallery image as a page. Each thumbnail remains editable.
-    files.forEach(file=>openScanner(file,true));
+    // Process sequentially because the crop workspace uses one shared canvas.
+    for(const file of files) await openScanner(file,true);
 }
 
 
@@ -2763,117 +2763,53 @@ function handleGallery(inputOrFiles){
 OPEN SCANNER
 ===================================================== */
 
-function openScanner(file,addDirectly=false){
+async function openScanner(file,addDirectly=false){
+    if(!file)return;
+    try{
+        const dataUrl=await new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(reader.result);
+            reader.onerror=()=>reject(reader.error||new Error("Could not read this image."));
+            reader.readAsDataURL(file);
+        });
+        const img=await new Promise((resolve,reject)=>{
+            const image=new Image();
+            image.onload=()=>resolve(image);
+            image.onerror=()=>reject(new Error("Could not open this image."));
+            image.src=dataUrl;
+        });
 
-    const reader=
-        new FileReader();
+        const MAX=3000;
+        const scale=Math.min(1,MAX/Math.max(img.naturalWidth,img.naturalHeight));
+        const canvas=document.createElement("canvas");
+        canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+        canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        const ctx=canvas.getContext("2d");
+        if(!ctx)throw new Error("Image canvas is unavailable.");
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        sourceCanvas=canvas;
+        editingIndex=-1;
+        filterMode="original";
+        updateFilterButtons();
+        resetCrop();
 
-    reader.onload=e=>{
+        if(addDirectly){
+            corners=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+            scannedPages.push(sourceCanvas.toDataURL("image/jpeg",.96));
+            sourceCanvas=null;
+            renderPages();
+            return;
+        }
 
-        const img=
-            new Image();
-
-        img.onload=()=>{
-
-            const MAX=3000;
-
-            let w=img.naturalWidth;
-            let h=img.naturalHeight;
-
-            const scale=
-                Math.min(
-                    1,
-                    MAX/Math.max(w,h)
-                );
-
-            sourceCanvas=
-                document.createElement(
-                    "canvas"
-                );
-
-            sourceCanvas.width=
-                Math.max(
-                    1,
-                    Math.round(w*scale)
-                );
-
-            sourceCanvas.height=
-                Math.max(
-                    1,
-                    Math.round(h*scale)
-                );
-
-            sourceCanvas
-                .getContext("2d")
-                .drawImage(
-                    img,
-                    0,
-                    0,
-                    sourceCanvas.width,
-                    sourceCanvas.height
-                );
-
-            editingIndex=-1;
-
-            filterMode="original";
-
-            updateFilterButtons();
-
-            resetCrop();
-
-            if(addDirectly){
-                corners=[
-                    {x:0,y:0},
-                    {x:1,y:0},
-                    {x:1,y:1},
-                    {x:0,y:1}
-                ];
-                const pageUrl=sourceCanvas.toDataURL("image/jpeg",.96);
-                scannedPages.push(pageUrl);
-                sourceCanvas=null;
-                renderPages();
-                return;
-            }
-
-            document
-                .getElementById(
-                    "review-workspace"
-                )
-                .classList.remove(
-                    "hidden"
-                );
-
-            drawEditor();
-
-            setTimeout(
-                ()=>autoDetect(),
-                100
-            );
-
-        };
-
-        img.onerror=()=>{
-
-            alert(
-                "Could not open this image."
-            );
-
-        };
-
-        img.src=e.target.result;
-
-    };
-
-    reader.onerror=()=>{
-
-        alert(
-            "Could not read image."
-        );
-
-    };
-
-    reader.readAsDataURL(file);
-
+        document.getElementById("review-workspace").classList.remove("hidden");
+        drawEditor();
+        setTimeout(()=>autoDetect(),100);
+    }catch(error){
+        console.error("Smart Scan image import failed",error);
+        const status=document.getElementById("native-scan-status");
+        if(status)status.innerText="Image import failed: "+(error.message||error);
+        else alert("Could not open this image: "+(error.message||error));
+    }
 }
 
 
