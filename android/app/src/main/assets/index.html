@@ -74,7 +74,7 @@
       window.Module.onRuntimeInitialized = onRuntimeReady;
 
       script = document.createElement("script");
-      script.src = window.__SC_OFFLINE_VENDOR_BASE ? window.__SC_OFFLINE_VENDOR_BASE + "opencv.js" : "https://docs.opencv.org/4.9.0/opencv.js";
+      script.src = window.__SC_OFFLINE_VENDOR_BASE + "opencv.js";
       script.async = true;
       script.onerror = function(){
         finish(new Error("Smart Scan automatic detection is unavailable. You can crop the page manually."));
@@ -2267,7 +2267,7 @@ PDF.JS WORKER
 function configurePdfJsWorker(){
     if(window.pdfjsLib){
         pdfjsLib.GlobalWorkerOptions.workerSrc =
-            (window.__SC_OFFLINE_VENDOR_BASE ? window.__SC_OFFLINE_VENDOR_BASE + "pdf.worker.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js");
+            window.__SC_OFFLINE_VENDOR_BASE + "pdf.worker.min.js";
     }
 }
 if(document.readyState === "loading"){
@@ -6886,9 +6886,9 @@ async function ocrPDF(){
   const requestedScale=+(document.getElementById('ocr-scale')?.value||2);
   const outMode=document.getElementById('ocr-output')?.value||'txt';
   const vendor=window.__SC_OFFLINE_VENDOR_BASE||'';
-  const workerPath=vendor?vendor+'tesseract/worker.min.js':'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/worker.min.js';
-  const corePath=vendor?vendor+'tesseract/tesseract-core-simd-lstm.wasm.js':'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0/tesseract-core-simd-lstm.wasm.js';
-  const langPath=vendor?vendor+'tesseract/lang-data':'https://tessdata.projectnaptha.com/4.0.0';
+  const workerPath=vendor+'tesseract/worker.min.js';
+  const corePath=vendor+'tesseract/tesseract-core-simd-lstm.wasm.js';
+  const langPath=vendor+'tesseract/lang-data';
   extraStatus('ocr','Loading offline OCR engine and language data… ⏳');
   worker=await Tesseract.createWorker(lang,1,{workerPath,corePath,langPath,gzip:true});
   loadingTask=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())});
