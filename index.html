@@ -1695,7 +1695,7 @@ SMART SCAN
             accept="image/*"
             capture="environment"
             hidden
-            onchange="handleScanFile(this.files[0])">
+            onchange="handleScanFile(this)">
 
     </div>
 
@@ -1716,7 +1716,7 @@ SMART SCAN
         accept="image/*"
         multiple
         hidden
-        onchange="handleGallery(this.files)">
+        onchange="handleGallery(this)">
 
     <div class="scan-heading">
 
@@ -2717,30 +2717,45 @@ function openSmartScanCamera(){
 
 window.SuperConverterNativeResult=function(type,data){
     const status=document.getElementById("native-scan-status");
-    if(!status)return;
+    if(type==="scanPage" && data && data.dataUrl){
+        try{
+            const raw=atob(data.dataUrl.split(",")[1]||"");
+            const bytes=new Uint8Array(raw.length);
+            for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+            const url=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));
+            scannedPages.push(url);
+            renderPages();
+            if(status)status.innerText="Importing scanned pages… "+(data.index||scannedPages.length)+"/"+(data.total||"?");
+        }catch(error){
+            console.error("Could not import native scan page",error);
+            if(status)status.innerText="Could not import one scanned page: "+(error.message||error);
+        }
+        return;
+    }
     if(type==="scanCompleted" && data){
-        status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in Downloads / Super Converter ("+(data.pages||"")+" pages).";
+        if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+" · "+(scannedPages.length||data.pages||0)+" page(s) ready below. You can scan again or save a new PDF.";
+        renderPages();
     }else if(type==="scanFailed"){
-        status.innerText="Scanner error: "+String(data||"Please try again.");
+        if(status)status.innerText="Scanner error: "+String(data||"Please try again.");
     }else if(type==="scanCancelled"){
-        status.innerText="Scan cancelled. You can start a new scan anytime.";
+        if(status)status.innerText="Scan cancelled. You can start a new scan anytime.";
     }
 };
-function handleScanFile(file){
-
+function handleScanFile(inputOrFile){
+    const input=inputOrFile && inputOrFile.files ? inputOrFile : null;
+    const file=input ? input.files[0] : inputOrFile;
+    if(input)input.value="";
     if(!file)return;
-
     openScanner(file);
-
 }
 
-
-function handleGallery(files){
-
-    if(!files || !files.length)return;
-
-    openScanner(files[0]);
-
+function handleGallery(inputOrFiles){
+    const input=inputOrFiles && inputOrFiles.files ? inputOrFiles : null;
+    const files=Array.from(input ? input.files : (inputOrFiles||[]));
+    if(input)input.value="";
+    if(!files.length)return;
+    // Import every selected gallery image as a page. Each thumbnail remains editable.
+    files.forEach(file=>openScanner(file,true));
 }
 
 
@@ -2748,7 +2763,7 @@ function handleGallery(files){
 OPEN SCANNER
 ===================================================== */
 
-function openScanner(file){
+function openScanner(file,addDirectly=false){
 
     const reader=
         new FileReader();
@@ -2805,6 +2820,20 @@ function openScanner(file){
             updateFilterButtons();
 
             resetCrop();
+
+            if(addDirectly){
+                corners=[
+                    {x:0,y:0},
+                    {x:1,y:0},
+                    {x:1,y:1},
+                    {x:0,y:1}
+                ];
+                const pageUrl=sourceCanvas.toDataURL("image/jpeg",.96);
+                scannedPages.push(pageUrl);
+                sourceCanvas=null;
+                renderPages();
+                return;
+            }
 
             document
                 .getElementById(
@@ -4671,11 +4700,9 @@ async function deletePage(index){
         return;
     }
 
-    scannedPages.splice(
-        index,
-        1
-    );
-
+    const removed=scannedPages[index];
+    if(typeof removed==="string" && removed.startsWith("blob:"))URL.revokeObjectURL(removed);
+    scannedPages.splice(index,1);
     renderPages();
 
 }
