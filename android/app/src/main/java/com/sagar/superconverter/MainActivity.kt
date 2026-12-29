@@ -503,7 +503,7 @@ class MainActivity : ComponentActivity() {
                 .put("uri", saved.uri)
                 .put("location", saved.location)
             notifyWeb("scanSaved", payload.toString())
-            postDownloadNotification(saved.name, saved.location)
+            registerSystemDownload(saved.name, saved.location, saved.uri)
         } catch (error: Exception) {
             notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Could not save the scanned PDF."))
         }
