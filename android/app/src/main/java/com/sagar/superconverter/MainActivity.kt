@@ -1,11 +1,8 @@
 package com.sagar.superconverter
 
-import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.ContentValues
 import android.content.Intent
+import android.app.DownloadManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -14,14 +11,12 @@ import android.util.Base64
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import androidx.core.app.NotificationCompat
 import androidx.webkit.WebViewAssetLoader
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -60,16 +55,6 @@ class MainActivity : ComponentActivity() {
 
     private var scannerStarting = false
     private var pendingScanPdfUri: android.net.Uri? = null
-    private var pendingNotification: Pair<String, String>? = null
-
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        val pending = pendingNotification
-        pendingNotification = null
-        if (granted && pending != null) postDownloadNotification(pending.first, pending.second)
-    }
-
     private val scannerLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -498,7 +483,7 @@ class MainActivity : ComponentActivity() {
                 .put("uri", saved.uri)
                 .put("location", saved.location)
             notifyWeb("scanSaved", payload.toString())
-            postDownloadNotification(saved.name, saved.location)
+            registerSystemDownload(saved.name, saved.location, saved.uri)
         } catch (error: Exception) {
             notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Could not save the generated PDF."))
         }
@@ -524,37 +509,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun postDownloadNotification(name: String, location: String) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingNotification = name to location
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            return
-        }
-        val manager = getSystemService(NotificationManager::class.java)
-        val channelId = "super_converter_downloads"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(channelId, "Downloads", NotificationManager.IMPORTANCE_DEFAULT)
-            )
-        }
-        val openApp = PendingIntent.getActivity(
-            this, 4102, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("Download complete")
-            .setContentText("$name saved in $location")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$name saved in $location"))
-            .setContentIntent(openApp)
-            .setAutoCancel(true)
-            .build()
+    /**
+     * Registers a locally generated PDF with Android's system Downloads provider.
+     * This deprecated public API is the supported entry point for adding an
+     * already-completed local file and requesting the system-owned notification.
+     */
+    @Suppress("DEPRECATION")
+    private fun registerSystemDownload(name: String, location: String, savedUri: String) {
         try {
-            manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
-        } catch (_: SecurityException) {
-            // The PDF is already saved even if notification permission is denied.
+            val filePath = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                File(
+                    File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Super Converter"),
+                    name
+                ).absolutePath
+            } else {
+                android.net.Uri.parse(savedUri).path ?: error("Saved PDF path is unavailable.")
+            }
+            val file = File(filePath)
+            if (!file.exists() || !file.isFile || file.length() <= 0L) {
+                error("PDF was saved, but Android Downloads could not verify the file.")
+            }
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            val downloadId = manager.addCompletedDownload(
+                name,
+                "Saved in $location",
+                true,
+                "application/pdf",
+                file.absolutePath,
+                file.length(),
+                true
+            )
+            if (downloadId <= 0L) error("Android Downloads did not accept the completed PDF.")
+            android.util.Log.i("SuperConverter", "Registered completed PDF in Android Downloads: id=$downloadId")
+        } catch (error: Exception) {
+            android.util.Log.e("SuperConverter", "Could not register PDF with Android Downloads", error)
         }
     }
 
