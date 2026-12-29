@@ -2099,16 +2099,16 @@ ADDITIONAL CONVERTERS & PDF TOOLS
 ===================================================== -->
 
 <div id="panel-pdfword" class="panel hidden"><div class="tool-title">📝 PDF to Word</div><p class="tool-desc">Convert PDF text into a real editable DOCX document.</p><input id="pdfword-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="pdfword-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="pdfword-file-card"></div><div class="extra-options"><label>Conversion<select id="pdfword-mode"><option value="high-fidelity" selected>High Fidelity — preserve layout</option><option value="ocr">OCR — scanned PDF</option></select></label><label>OCR language<select id="pdfword-ocr-lang"><option value="eng">English</option><option value="hin">Hindi</option><option value="eng+hin">English + Hindi</option></select></label><label>Page range<input id="pdfword-pages" class="tool-input" placeholder="All pages (e.g. 1-5)"></label></div><div class="extra-help">High Fidelity reconstructs text, fonts, images, tables, columns, spacing and page layout into an editable DOCX. Scanned PDFs automatically use OCR when needed. Complex PDFs can still have small Word-layout differences because PDF and DOCX use different layout models.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="pdfToWord()">📝 CONVERT TO WORD</button><button class="primary-btn" onclick="clearExtraFile('pdfword-input')">🗑️ Clear</button></div><div id="pdfword-status" class="compress-status"></div></div>
-<div id="panel-wordpdf" class="panel hidden"><div class="tool-title">📘 Word to PDF</div><p class="tool-desc">Convert DOC/DOCX into a clean, printable PDF.</p><input id="wordpdf-input" type="file" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden><div class="extra-drop" data-pick="wordpdf-input">📂 <b>Select DOC / DOCX</b><br><small>or drag & drop here</small></div><div id="wordpdf-file-card"></div><div class="v4-target"><b>Output size (optional)</b><div class="v4-target-row"><input id="jpgpdf-target-size" type="number" min="1" placeholder="e.g. 500"><select id="jpgpdf-target-unit"><option>KB</option><option>MB</option></select></div><div class="v4-target-note">Optional target size; quality is adjusted automatically.</div></div><div class="extra-options"><label>Page size<select id="wordpdf-size"><option>A4</option><option>A3</option><option>Letter</option></select></label><label>Orientation<select id="wordpdf-orient"><option value="p">Portrait</option><option value="l">Landscape</option></select></label><label>Quality<select id="wordpdf-quality"><option value="1.2">Standard</option><option value="1.6" selected>High</option><option value="2">Maximum</option></select></label></div><div class="extra-help">DOCX works best with browser conversion. Complex Word layouts may differ.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="wordToPDF()">📄 CONVERT TO PDF</button><button class="primary-btn" onclick="clearExtraFile('wordpdf-input')">🗑️ Clear</button></div><div id="wordpdf-status" class="compress-status"></div></div>
+<div id="panel-wordpdf" class="panel hidden"><div class="tool-title">📘 Word to PDF</div><p class="tool-desc">Convert DOC/DOCX into a clean, printable PDF.</p><input id="wordpdf-input" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden><div class="extra-drop" data-pick="wordpdf-input">📂 <b>Select DOCX</b><br><small>or drag & drop here</small></div><div id="wordpdf-file-card"></div><div class="extra-options"><label>Page size<select id="wordpdf-size"><option>A4</option><option>A3</option><option>Letter</option></select></label><label>Orientation<select id="wordpdf-orient"><option value="p">Portrait</option><option value="l">Landscape</option></select></label><label>Quality<select id="wordpdf-quality"><option value="1.2">Standard</option><option value="1.6" selected>High</option><option value="2">Maximum</option></select></label></div><div class="extra-help">DOCX is converted locally in your browser. Output pages are image-based (not selectable text); complex layouts may differ.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="wordToPDF()">📄 CONVERT TO PDF</button><button class="primary-btn" onclick="clearExtraFile('wordpdf-input')">🗑️ Clear</button></div><div id="wordpdf-status" class="compress-status"></div></div>
 <div id="panel-excelpdf" class="panel hidden"><div class="tool-title">📊 Excel to PDF</div><p class="tool-desc">Convert workbook sheets into a printable PDF.</p><input id="excelpdf-input" type="file" accept=".xls,.xlsx" hidden><div class="extra-drop" data-pick="excelpdf-input">📂 <b>Select EXCEL</b><br><small>XLS / XLSX • drag & drop</small></div><div id="excelpdf-file-card"></div><div class="extra-options"><label>Orientation<select id="excelpdf-orient"><option value="l">Landscape</option><option value="p">Portrait</option></select></label><label>Scale<select id="excelpdf-scale"><option value="0.9">Fit width</option><option value="1.2" selected>Standard</option><option value="1.5">Large text</option></select></label><label>Sheets<select id="excelpdf-sheets"><option value="all">All sheets</option><option value="first">First sheet</option></select></label></div><div class="extra-help">Each worksheet is rendered for printing; spreadsheet formulas are not edited in the PDF.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="excelToPDF()">📄 CONVERT TO PDF</button><button class="primary-btn" onclick="clearExtraFile('excelpdf-input')">🗑️ Clear</button></div><div id="excelpdf-status" class="compress-status"></div></div>
-<div id="panel-pptpdf" class="panel hidden"><div class="tool-title">📽️ PowerPoint to PDF</div><p class="tool-desc">Prepare PPT/PPTX for PDF conversion.</p><input id="pptpdf-input" type="file" accept=".ppt,.pptx" hidden><div class="extra-drop" data-pick="pptpdf-input">📂 <b>Select PPT / PPTX</b><br><small>or drag & drop here</small></div><div id="pptpdf-file-card"></div><div class="extra-options"><label>Conversion mode<select id="pptpdf-mode"><option value="browser">Browser preview / export</option><option value="office">Office engine (server)</option></select></label><label>Slides<input id="pptpdf-pages" class="tool-input" placeholder="All slides"></label></div><div class="extra-help">True slide-faithful PPT/PPTX → PDF needs an Office/LibreOffice rendering engine. This browser-only build will not fake a PDF.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="pptToPDF()">📄 CONVERT TO PDF</button><button class="primary-btn" onclick="clearExtraFile('pptpdf-input')">🗑️ Clear</button></div><div id="pptpdf-status" class="compress-status"></div></div>
+<div id="panel-pptpdf" class="panel hidden"><div class="tool-title">📽️ PowerPoint to PDF</div><p class="tool-desc">Prepare PPT/PPTX for PDF conversion.</p><input id="pptpdf-input" type="file" accept=".ppt,.pptx" hidden><div class="extra-drop" data-pick="pptpdf-input">📂 <b>Select PPT / PPTX</b><br><small>or drag & drop here</small></div><div id="pptpdf-file-card"></div><div class="extra-options"><label>Conversion mode<select id="pptpdf-mode"><option value="office">Office engine (server)</option></select></label><label>Slides<input id="pptpdf-pages" class="tool-input" placeholder="All slides"></label></div><div class="extra-help">Uses a hosted Office conversion engine. Your PowerPoint file is uploaded to that service; internet access is required.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="pptToPDF()">📄 CONVERT TO PDF</button><button class="primary-btn" onclick="clearExtraFile('pptpdf-input')">🗑️ Clear</button></div><div id="pptpdf-status" class="compress-status"></div></div>
 <div id="panel-pdfjpg" class="panel hidden"><div class="tool-title">🖼️ PDF to JPG</div><p class="tool-desc">Render PDF pages as high-quality JPG images.</p><input id="pdfjpg-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="pdfjpg-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="pdfjpg-file-card"></div><div class="extra-options"><label>Quality<select id="pdfjpg-quality"><option value="1">Standard</option><option value="1.5" selected>High</option><option value="2">Ultra</option></select></label><label>Pages<input id="pdfjpg-pages" class="tool-input" placeholder="All (e.g. 1-3)"></label><label>Format<select id="pdfjpg-format"><option value="jpg">JPG</option><option value="png">PNG</option></select></label></div><div class="extra-actions"><button class="primary-btn success-btn" onclick="pdfToJPG()">🖼️ CONVERT PAGES</button><button class="primary-btn" onclick="clearExtraFile('pdfjpg-input')">🗑️ Clear</button></div><div id="pdfjpg-status" class="compress-status"></div></div>
 <div id="panel-jpgpdf" class="panel hidden"><p class="tool-desc">Add images from your gallery or take photos directly. Each photo is added to the list without opening the editor.</p><input id="jpgpdf-input" type="file" accept="image/jpeg,image/jpg,image/png,image/webp" multiple hidden><input id="jpgpdf-camera-input" type="file" accept="image/*" capture="environment" hidden onchange="addJpgPdfCameraPhoto(this.files)"><div class="jpgpdf-source-actions"><div class="extra-drop" data-pick="jpgpdf-input">🖼️ <b>Select Images</b><br><small>Choose multiple photos from gallery</small></div><button type="button" class="primary-btn jpgpdf-camera-btn" onclick="document.getElementById('jpgpdf-camera-input').click()">📸 Open Camera & Add Photo</button></div><div id="jpgpdf-file-card"></div><div class="extra-options"><label>Page size<select id="jpgpdf-size"><option value="a4">A4</option><option value="letter">Letter</option><option value="original">Original image</option></select></label><label>Fit<select id="jpgpdf-fit"><option value="contain">Fit inside page</option><option value="cover">Fill page</option></select></label><label>PDF quality<select id="jpgpdf-quality"><option value="small">Small — lower size</option><option value="standard" selected>Standard — balanced</option><option value="high">High — clearer</option><option value="maximum">Maximum — largest</option></select></label></div><div class="extra-actions"><button class="primary-btn success-btn" onclick="jpgToPDF()">📄 CREATE PDF</button><button class="primary-btn" onclick="clearExtraFile('jpgpdf-input')">🗑️ Clear</button></div><div id="jpgpdf-status" class="compress-status"></div></div>
 <div id="panel-sign" class="panel hidden"><div class="tool-title">✍️ Sign PDF</div><p class="tool-desc">Add a signature to your PDF with control over text, page and position.</p><input id="sign-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="sign-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="sign-file-card"></div><div class="extra-options"><label>Signature text<input id="sign-text" class="tool-input" value="Your Signature"></label><label>Page<select id="sign-page"><option value="all">All pages</option><option value="first">First page</option><option value="last">Last page</option></select></label><label>Position<select id="sign-position"><option value="bottom-right">Bottom Right</option><option value="bottom-left">Bottom Left</option><option value="center">Center</option><option value="top-right">Top Right</option></select></label><label>Size<input id="sign-size" class="tool-input" type="number" value="18" min="8" max="72"></label></div><div class="extra-help">Current browser mode adds a typed signature. A true handwritten signature pad can be added separately.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="signPDF()">✍️ SIGN & DOWNLOAD</button><button class="primary-btn" onclick="clearExtraFile('sign-input')">🗑️ Clear</button></div><div id="sign-status" class="compress-status"></div></div>
 <div id="panel-watermark" class="panel hidden"><div class="tool-title">💧 Watermark</div><p class="tool-desc">Stamp text across selected PDF pages with professional controls.</p><input id="watermark-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="watermark-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="watermark-file-card"></div><div class="extra-options"><label>Text<input id="watermark-text" class="tool-input" value="CONFIDENTIAL"></label><label>Opacity %<input id="watermark-opacity" class="tool-input" type="number" min="5" max="100" value="25"></label><label>Position<select id="watermark-position"><option value="center">Center / Diagonal</option><option value="top">Top</option><option value="bottom">Bottom</option></select></label><label>Pages<input id="watermark-pages" class="tool-input" placeholder="All pages"></label></div><div class="extra-actions"><button class="primary-btn success-btn" onclick="watermarkPDF()">💧 ADD WATERMARK</button><button class="primary-btn" onclick="clearExtraFile('watermark-input')">🗑️ Clear</button></div><div id="watermark-status" class="compress-status"></div></div>
 <div id="panel-htmlpdf" class="panel hidden"><div class="tool-title">🌐 HTML to PDF</div><p class="tool-desc">Build a PDF from HTML with page and quality controls.</p><textarea id="htmlpdf-input" class="tool-textarea" placeholder="Paste HTML here..."></textarea><div class="extra-options"><label>Page size<select id="htmlpdf-size"><option>A4</option><option>A3</option><option>Letter</option></select></label><label>Orientation<select id="htmlpdf-orient"><option value="p">Portrait</option><option value="l">Landscape</option></select></label><label>Scale<select id="htmlpdf-scale"><option value="1">Standard</option><option value="1.5" selected>High</option><option value="2">Ultra</option></select></label></div><div class="extra-actions"><button class="primary-btn success-btn" onclick="htmlToPDF()">🌐 CONVERT HTML TO PDF</button><button class="primary-btn" onclick="document.getElementById('htmlpdf-input').value='';saveFieldState()">🗑️ Clear HTML</button></div><div id="htmlpdf-status" class="compress-status"></div></div>
-<div id="panel-unlock" class="panel hidden"><div class="tool-title">🔓 Unlock PDF</div><p class="tool-desc">Unlock a password-protected PDF directly in your browser using the correct password.</p><input id="unlock-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="unlock-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="unlock-file-card"></div><div class="extra-options"><label>PDF password<div class="password-wrap"><input id="unlock-password" class="tool-input" type="password" placeholder="Enter current password" autocomplete="off"><button type="button" class="password-eye" data-password-toggle="unlock-password" aria-label="Show password" title="Show password">👁️</button></div></label></div><div class="extra-help">The correct password is required. The output is decrypted and saved as a normal PDF without the password.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="unlockPDF()">🔓 REMOVE SECURITY</button><button class="primary-btn" onclick="clearExtraFile('unlock-input')">🗑️ Clear</button></div><div id="unlock-status" class="compress-status"></div></div>
-<div id="panel-protect" class="panel hidden"><div class="tool-title">🔐 Protect PDF</div><p class="tool-desc">Configure password protection for a PDF.</p><input id="protect-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="protect-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="protect-file-card"></div><div class="extra-options"><label>Password<div class="password-wrap"><input id="protect-password" class="tool-input" type="password" placeholder="Enter password" autocomplete="new-password"><button type="button" class="password-eye" data-password-toggle="protect-password" aria-label="Show password" title="Show password">👁️</button></div></label><label>Confirm<div class="password-wrap"><input id="protect-password2" class="tool-input" type="password" placeholder="Confirm password" autocomplete="new-password"><button type="button" class="password-eye" data-password-toggle="protect-password2" aria-label="Show password" title="Show password">👁️</button></div></label><label>Method<select id="protect-method"><option value="aes">AES / Password encryption</option><option value="permissions">Permissions</option></select></label></div><div class="extra-help">Creates real PDF password encryption locally in your browser. AES-256 requires HTTPS/localhost; RC4 legacy mode is available as a compatibility fallback.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="protectPDF()">🔐 PROTECT PDF</button><button class="primary-btn" onclick="clearExtraFile('protect-input')">🗑️ Clear</button></div><div id="protect-status" class="compress-status"></div></div>
+<div id="panel-unlock" class="panel hidden"><div class="tool-title">🔓 Unlock PDF</div><p class="tool-desc">Unlock a password-protected PDF directly in your browser using the correct password.</p><input id="unlock-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="unlock-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="unlock-file-card"></div><div class="extra-options"><label>PDF password<div class="password-wrap"><input id="unlock-password" class="tool-input" type="password" placeholder="Enter current password" autocomplete="off"><button type="button" class="password-eye" data-password-toggle="unlock-password" aria-label="Show password" title="Show password">👁️</button></div></label></div><div class="extra-help">The correct password is required. Pages are rebuilt as images; selectable text, links, forms and vector content are not preserved.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="unlockPDF()">🔓 REMOVE SECURITY</button><button class="primary-btn" onclick="clearExtraFile('unlock-input')">🗑️ Clear</button></div><div id="unlock-status" class="compress-status"></div></div>
+<div id="panel-protect" class="panel hidden"><div class="tool-title">🔐 Protect PDF</div><p class="tool-desc">Configure password protection for a PDF.</p><input id="protect-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="protect-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="protect-file-card"></div><div class="extra-options"><label>Password<div class="password-wrap"><input id="protect-password" class="tool-input" type="password" placeholder="Enter password" autocomplete="new-password"><button type="button" class="password-eye" data-password-toggle="protect-password" aria-label="Show password" title="Show password">👁️</button></div></label><label>Confirm<div class="password-wrap"><input id="protect-password2" class="tool-input" type="password" placeholder="Confirm password" autocomplete="new-password"><button type="button" class="password-eye" data-password-toggle="protect-password2" aria-label="Show password" title="Show password">👁️</button></div></label></div><div class="extra-help">Applies password encryption locally in your browser. The PDF file stays on this device; the encryption library is loaded from a CDN.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="protectPDF()">🔐 PROTECT PDF</button><button class="primary-btn" onclick="clearExtraFile('protect-input')">🗑️ Clear</button></div><div id="protect-status" class="compress-status"></div></div>
 <div id="panel-organize" class="panel hidden"><div class="tool-title">🗂️ Organize PDF</div><p class="tool-desc">Reorder, duplicate and remove pages using a simple page sequence.</p><input id="organize-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="organize-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="organize-file-card"></div><div class="extra-options"><label>Page order<input id="organize-order" class="tool-input" placeholder="e.g. 3,1,2,4"></label><label>Action<select id="organize-action"><option value="custom">Use preview order</option><option value="reverse">Reverse pages</option></select></label></div><div id="organize-preview" class="organize-preview"></div><div class="extra-help">Use page numbers separated by commas. Repeat a number to duplicate a page; omit a number to delete it.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="organizePDF()">🗂️ APPLY & DOWNLOAD</button><button class="primary-btn" onclick="clearExtraFile('organize-input')">🗑️ Clear</button></div><div id="organize-status" class="compress-status"></div></div>
 <div id="panel-pagenum" class="panel hidden"><div class="tool-title">🔢 Page Numbers</div><p class="tool-desc">Add page numbers with custom position, start number and format.</p><input id="pagenum-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="pagenum-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="pagenum-file-card"></div><div class="extra-options"><label>Position<select id="pagenum-position"><option value="bottom-center">Bottom Center</option><option value="bottom-right">Bottom Right</option><option value="bottom-left">Bottom Left</option><option value="top-right">Top Right</option></select></label><label>Start<input id="pagenum-start" type="number" class="tool-input" value="1" min="1"></label><label>Format<select id="pagenum-format"><option value="number">1, 2, 3</option><option value="page">Page 1</option><option value="slash">1 / total</option></select></label><label>Pages<input id="pagenum-pages" class="tool-input" placeholder="All pages"></label></div><div class="extra-actions"><button class="primary-btn success-btn" onclick="addPageNumbers()">🔢 ADD PAGE NUMBERS</button><button class="primary-btn" onclick="clearExtraFile('pagenum-input')">🗑️ Clear</button></div><div id="pagenum-status" class="compress-status"></div></div>
 <div id="panel-ocr" class="panel hidden"><div class="tool-title">🔎 OCR PDF</div><p class="tool-desc">Recognize scanned pages and export searchable text data.</p><input id="ocr-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="ocr-input">📂 <b>Select Scanned PDF</b><br><small>or drag & drop here</small></div><div id="ocr-file-card"></div><div class="extra-options"><label>Language<select id="ocr-lang" class="tool-input"><option value="eng">English</option><option value="hin">Hindi</option><option value="eng+hin">English + Hindi</option></select></label><label>Resolution<select id="ocr-scale"><option value="1.5">Standard</option><option value="2" selected>High</option><option value="2.5">Ultra</option></select></label><label>Output<select id="ocr-output"><option value="txt">TXT text</option><option value="json">JSON with page text</option></select></label></div><div class="extra-help">OCR quality depends on scan clarity. Searchable-PDF embedding needs an OCR/PDF engine that can place text layers.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="ocrPDF()">🔎 RUN OCR</button><button class="primary-btn" onclick="clearExtraFile('ocr-input')">🗑️ Clear</button></div><div id="ocr-status" class="compress-status"></div></div>
@@ -6725,7 +6725,7 @@ async function pdfToWord(){
    const lang=document.getElementById('pdfword-ocr-lang')?.value||'eng';
    const range=document.getElementById('pdfword-pages')?.value?.trim()||'';
    if(f.size>25*1024*1024)throw new Error('PDF is larger than the 25 MB free-service limit.');
-   extraStatus('pdfword','Uploading PDF to the high-fidelity conversion engine... ⏳');
+   extraStatus('pdfword','Uploading PDF to the hosted conversion engine... ⏳');
    const form=new FormData();
    form.append('file',f,f.name);
    form.append('mode',mode);
@@ -6745,53 +6745,113 @@ async function pdfToWord(){
    const match=cd.match(/filename\*?=(?:UTF-8''|\")?([^\";]+)/i);
    if(match)name=decodeURIComponent(match[1].replace(/^\"|\"$/g,''));
    dlBlob(blob,name);
-   extraStatus('pdfword','✅ High-fidelity editable DOCX created successfully.');
+   extraStatus('pdfword','✅ DOCX conversion completed. Review layout and text before relying on it.');
  }catch(e){
    extraStatus('pdfword','❌ PDF to Word failed: '+escapeHTML(e?.message||e));
  }
 }
 
-async function wordToPDF(){const f=selectedFile("wordpdf-input");if(!f){alert("Select DOC/DOCX first.");return}try{extraStatus("wordpdf","Converting... ⏳");const ab=await f.arrayBuffer();let html="";if(window.mammoth){const r=await mammoth.convertToHtml({arrayBuffer:ab});html=r.value}else html=`<pre>${escapeHTML(new TextDecoder().decode(ab))}</pre>`;const holder=document.createElement("div");holder.innerHTML=html;holder.style.cssText="position:fixed;left:-100000px;top:0;width:794px;background:white;color:black;padding:40px;font-family:Arial;line-height:1.5";document.body.appendChild(holder);const c=await html2canvas(holder,{scale:1.5,useCORS:true});const {jsPDF}=window.jspdf;const pdf=new jsPDF("p","pt","a4");const pageW=595.28,pageH=841.89;const ratio=pageW/c.width;const pagePx=pageH/ratio;for(let y=0,pg=0;y<c.height;y+=pagePx,pg++){const h=Math.min(pagePx,c.height-y);const part=document.createElement("canvas");part.width=c.width;part.height=h;part.getContext("2d").drawImage(c,0,y,c.width,h,0,0,c.width,h);if(pg)pdf.addPage();pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio)}document.body.removeChild(holder);dlBlob(pdf.output("blob"),f.name.replace(/\.(docx?|DOCX?)$/i,"")+".pdf");extraStatus("wordpdf","✅ PDF created.")}catch(e){extraStatus("wordpdf","❌ "+escapeHTML(e.message))}}
-
-async function excelToPDF(){const f=selectedFile("excelpdf-input");if(!f){alert("Select Excel first.");return}try{extraStatus("excelpdf","Reading workbook... ⏳");const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});const html=wb.SheetNames.map(n=>`<h2>${escapeHTML(n)}</h2>`+XLSX.utils.sheet_to_html(wb.Sheets[n],{header:"",footer:""})).join("<hr>");const holder=document.createElement("div");holder.innerHTML=html;holder.style.cssText="position:fixed;left:-100000px;top:0;width:1050px;background:white;color:black;padding:24px;font-family:Arial;font-size:11px";holder.querySelectorAll("table").forEach(t=>t.style.cssText="border-collapse:collapse;width:100%");holder.querySelectorAll("td,th").forEach(t=>t.style.cssText="border:1px solid #999;padding:4px");document.body.appendChild(holder);const c=await html2canvas(holder,{scale:1.2});const {jsPDF}=window.jspdf;const pdf=new jsPDF("l","pt","a4");const pw=841.89,ph=595.28,ratio=pw/c.width,pagePx=ph/ratio;for(let y=0,pg=0;y<c.height;y+=pagePx,pg++){const h=Math.min(pagePx,c.height-y);const part=document.createElement("canvas");part.width=c.width;part.height=h;part.getContext("2d").drawImage(c,0,y,c.width,h,0,0,c.width,h);if(pg)pdf.addPage();pdf.addImage(part.toDataURL("image/jpeg",.9),"JPEG",0,0,pw,h*ratio)}document.body.removeChild(holder);dlBlob(pdf.output("blob"),f.name.replace(/\.(xlsx?|XLSX?)$/i,"")+".pdf");extraStatus("excelpdf","✅ Excel converted to PDF.")}catch(e){extraStatus("excelpdf","❌ "+escapeHTML(e.message))}}
+async function wordToPDF(){
+ const f=selectedFile("wordpdf-input");if(!f){alert("Select a DOCX file first.");return;}
+ if(!/\.docx$/i.test(f.name)){extraStatus("wordpdf","❌ Only DOCX is supported by the local browser converter. Legacy DOC needs an Office engine.");return;}
+ if(!window.mammoth||!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("wordpdf","❌ DOCX/PDF libraries did not load. Check internet and reload.");return;}
+ let holder=null;
+ try{
+  extraStatus("wordpdf","Reading DOCX… ⏳");
+  const result=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});
+  holder=document.createElement("div");holder.innerHTML=result.value;
+  holder.style.cssText="position:fixed;left:-100000px;top:0;width:794px;background:white;color:black;padding:40px;font-family:Arial;line-height:1.5;overflow-wrap:anywhere";
+  document.body.appendChild(holder);
+  const size=(document.getElementById("wordpdf-size")?.value||"A4").toLowerCase();
+  const orientation=document.getElementById("wordpdf-orient")?.value==="l"?"landscape":"portrait";
+  const renderScale=Number(document.getElementById("wordpdf-quality")?.value||1.6);
+  const canvas=await html2canvas(holder,{scale:renderScale,useCORS:true,backgroundColor:"#ffffff"});
+  const pdf=new jsPDF({orientation,unit:"pt",format:size,compress:true});
+  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/canvas.width,pagePx=pageH/ratio;
+  for(let y=0,pg=0;y<canvas.height;y+=pagePx,pg++){
+   extraStatus("wordpdf","Building PDF page "+(pg+1)+"…");
+   const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
+   part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+   if(pg)pdf.addPage(size,orientation);
+   pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+  }
+  dlBlob(pdf.output("blob"),f.name.replace(/\.docx$/i,"")+".pdf");
+  extraStatus("wordpdf","✅ DOCX converted. Output is image-based; check page layout.");
+ }catch(e){extraStatus("wordpdf","❌ "+escapeHTML(e.message||e));}
+ finally{if(holder?.parentNode)holder.remove();}
+}
+async function excelToPDF(){
+ const f=selectedFile("excelpdf-input");if(!f){alert("Select Excel first.");return;}
+ if(!window.XLSX||!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("excelpdf","❌ Excel/PDF libraries did not load. Check internet and reload.");return;}
+ let holder=null;
+ try{
+  extraStatus("excelpdf","Reading workbook… ⏳");
+  const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+  const choice=document.getElementById("excelpdf-sheets")?.value||"all",names=choice==="first"?wb.SheetNames.slice(0,1):wb.SheetNames;
+  if(!names.length)throw new Error("Workbook contains no worksheets.");
+  const orientation=document.getElementById("excelpdf-orient")?.value==="p"?"portrait":"landscape";
+  const renderScale=Number(document.getElementById("excelpdf-scale")?.value||1.2);
+  const pdf=new jsPDF({orientation,unit:"pt",format:"a4",compress:true});
+  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight();let added=0;
+  for(let s=0;s<names.length;s++){
+   const name=names[s];extraStatus("excelpdf","Rendering sheet "+(s+1)+"/"+names.length+": "+name+"…");
+   holder=document.createElement("div");
+   holder.innerHTML="<h2>"+escapeHTML(name)+"</h2>"+XLSX.utils.sheet_to_html(wb.Sheets[name],{header:"",footer:""});
+   holder.style.cssText="position:fixed;left:-100000px;top:0;width:1050px;background:white;color:black;padding:24px;font-family:Arial;font-size:11px";
+   holder.querySelectorAll("table").forEach(t=>t.style.cssText="border-collapse:collapse;width:100%");
+   holder.querySelectorAll("td,th").forEach(t=>t.style.cssText="border:1px solid #999;padding:4px");
+   document.body.appendChild(holder);
+   const canvas=await html2canvas(holder,{scale:renderScale,backgroundColor:"#ffffff"});
+   const ratio=pageW/canvas.width,pagePx=pageH/ratio;
+   for(let y=0;y<canvas.height;y+=pagePx){
+    const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
+    part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+    if(added++>0)pdf.addPage();
+    pdf.addImage(part.toDataURL("image/jpeg",.9),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+   }
+   canvas.width=1;canvas.height=1;holder.remove();holder=null;
+  }
+  dlBlob(pdf.output("blob"),f.name.replace(/\.(xlsx?|XLSX?)$/i,"")+".pdf");
+  extraStatus("excelpdf","✅ "+names.length+" worksheet(s) converted to "+added+" PDF page(s).");
+ }catch(e){extraStatus("excelpdf","❌ "+escapeHTML(e.message||e));}
+ finally{if(holder?.parentNode)holder.remove();}
+}
 const OFFICE_TO_PDF_API = 'https://pdf-to-word-api-4zw4.onrender.com';
 
 async function pptToPDF(){
-    const f=selectedFile('pptpdf-input');
-    if(!f){alert('Select PPT/PPTX first.');return;}
-    try{
-        extraStatus('pptpdf','Uploading PowerPoint... ⏳');
-        const form=new FormData();form.append('file',f,f.name);
-        const response=await fetch(OFFICE_TO_PDF_API.replace(/\/$/,'')+'/convert/ppt-to-pdf',{method:'POST',body:form});
-        if(!response.ok){
-            let msg='PowerPoint conversion failed ('+response.status+').';
-            try{const j=await response.json();msg=j.detail||j.message||msg}catch(_){}
-            throw new Error(msg);
-        }
-        const blob=await response.blob();
-        if(!blob.size)throw new Error('Empty PDF received from conversion engine.');
-        dlBlob(blob,f.name.replace(/\.(pptx?|PPTX?)$/i,'.pdf'));
-        extraStatus('pptpdf','✅ PowerPoint converted to PDF.');
-    }catch(e){
-        extraStatus('pptpdf','❌ '+escapeHTML(e?.message||e));
-    }
+ const f=selectedFile("pptpdf-input");if(!f){alert("Select PPT/PPTX first.");return;}
+ try{
+  extraStatus("pptpdf","Uploading PowerPoint to the Office engine… ⏳");
+  const form=new FormData();form.append("file",f,f.name);
+  form.append("page_range",document.getElementById("pptpdf-pages")?.value?.trim()||"");
+  const response=await fetch(OFFICE_TO_PDF_API.replace(/\/$/,"")+"/convert/ppt-to-pdf",{method:"POST",body:form});
+  if(!response.ok){let msg="PowerPoint conversion failed ("+response.status+").";try{const j=await response.json();msg=j.detail||j.message||msg}catch(_){}throw new Error(msg);}
+  const blob=await response.blob();if(!blob.size)throw new Error("Empty PDF received from conversion engine.");
+  dlBlob(blob,f.name.replace(/\.(pptx?|PPTX?)$/i,".pdf"));
+  extraStatus("pptpdf","✅ PowerPoint converted to PDF.");
+ }catch(e){extraStatus("pptpdf","❌ "+escapeHTML(e?.message||e));}
 }
 async function pdfToJPG(){
- const f=selectedFile("pdfjpg-input");
- if(!f){alert("Select PDF first.");return;}
+ const f=selectedFile("pdfjpg-input");if(!f){alert("Select PDF first.");return;}
  try{
+  if(!window.pdfjsLib)throw new Error("PDF rendering library did not load. Reload with internet access.");
   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
-  for(let i=1;i<=pdf.numPages;i++){
-   extraStatus("pdfjpg",`Rendering page ${i}/${pdf.numPages}...`);
-   const p=await pdf.getPage(i);
-   const v=p.getViewport({scale:1.8});
-   const c=document.createElement("canvas"); c.width=v.width; c.height=v.height;
-   await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
-   const blob=await new Promise((resolve,reject)=>c.toBlob(resolve,"image/jpeg",.92));
-   if(blob) dlBlob(blob,f.name.replace(/\.pdf$/i,"")+`-page-${i}.jpg`);
+  const pages=parseRequestedPages(document.getElementById("pdfjpg-pages")?.value,pdf.numPages);
+  const scale=Number(document.getElementById("pdfjpg-quality")?.value||1.5);
+  const format=document.getElementById("pdfjpg-format")?.value==="png"?"image/png":"image/jpeg";
+  const ext=format==="image/png"?"png":"jpg";
+  for(let k=0;k<pages.length;k++){
+   const i=pages[k];extraStatus("pdfjpg","Rendering page "+i+"/"+pdf.numPages+" ("+(k+1)+"/"+pages.length+")…");
+   const p=await pdf.getPage(i),v=p.getViewport({scale});
+   const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
+   const ctx=c.getContext("2d",{alpha:false});if(format==="image/jpeg"){ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);}
+   await p.render({canvasContext:ctx,viewport:v}).promise;
+   const blob=await new Promise(resolve=>c.toBlob(resolve,format,format==="image/jpeg"?.92:undefined));
+   if(!blob)throw new Error("Could not export page "+i+".");
+   dlBlob(blob,f.name.replace(/\.pdf$/i,"")+"-page-"+i+"."+ext);c.width=1;c.height=1;
   }
-  extraStatus("pdfjpg","✅ All pages converted to JPG.");
- }catch(e){extraStatus("pdfjpg","❌ "+escapeHTML(e.message));}
+  extraStatus("pdfjpg","✅ "+pages.length+" page(s) converted to "+ext.toUpperCase()+".");
+ }catch(e){extraStatus("pdfjpg","❌ "+escapeHTML(e.message||e));}
 }
 function addJpgPdfCameraPhoto(fileList){
  const incoming=Array.from(fileList||[]).filter(f=>f&&f.type&&f.type.startsWith("image/"));
@@ -6869,9 +6929,66 @@ function fileToDataURL(f){return new Promise((r,j)=>{const x=new FileReader();x.
 
 async function loadPDFLibDoc(id){const f=selectedFile(id);if(!f)throw new Error("Select PDF first.");return PDFLib.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true})}
 async function savePdfDoc(doc,name){dlBlob(new Blob([await doc.save({useObjectStreams:true})],{type:"application/pdf"}),name)}
-async function signPDF(){try{const f=selectedFile("sign-input"),doc=await loadPDFLibDoc("sign-input"),txt=document.getElementById("sign-text").value||"Signed";doc.getPages().forEach(p=>p.drawText(txt,{x:40,y:35,size:18,opacity:.8}));await savePdfDoc(doc,f.name.replace(/\.pdf$/i,"")+"-signed.pdf");extraStatus("sign","✅ Signature added.")}catch(e){extraStatus("sign","❌ "+escapeHTML(e.message))}}
-async function watermarkPDF(){try{const f=selectedFile("watermark-input"),doc=await loadPDFLibDoc("watermark-input"),txt=document.getElementById("watermark-text").value||"WATERMARK",op=clamp(+document.getElementById("watermark-opacity").value||25,5,100)/100,pos=document.getElementById("watermark-position").value;doc.getPages().forEach(p=>{const {width,height}=p.getSize();const size=Math.max(18,Math.min(48,width/10));const tw=txt.length*size*.5;let x=(width-tw)/2,y=height/2;if(pos==="top")y=height-50;if(pos==="bottom")y=30;p.drawText(txt,{x,y,size,opacity:op,rotate:pos==="center"?PDFLib.degrees(-35):PDFLib.degrees(0)})});await savePdfDoc(doc,f.name.replace(/\.pdf$/i,"")+"-watermarked.pdf");extraStatus("watermark","✅ Watermark added.")}catch(e){extraStatus("watermark","❌ "+escapeHTML(e.message))}}
-async function htmlToPDF(){try{const html=document.getElementById("htmlpdf-input").value;if(!html.trim()){alert("Paste HTML first.");return}const holder=document.createElement("div");holder.innerHTML=html;holder.style.cssText="position:fixed;left:-100000px;top:0;width:794px;background:white;color:black;padding:40px";document.body.appendChild(holder);const c=await html2canvas(holder,{scale:1.5});const {jsPDF}=window.jspdf,pdf=new jsPDF("p","pt","a4"),pw=595.28,ph=841.89,ratio=pw/c.width,pagePx=ph/ratio;for(let y=0,pg=0;y<c.height;y+=pagePx,pg++){const h=Math.min(pagePx,c.height-y),part=document.createElement("canvas");part.width=c.width;part.height=h;part.getContext("2d").drawImage(c,0,y,c.width,h,0,0,c.width,h);if(pg)pdf.addPage();pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",0,0,pw,h*ratio)}document.body.removeChild(holder);dlBlob(pdf.output("blob"),"HTML.pdf");extraStatus("htmlpdf","✅ HTML converted to PDF.")}catch(e){extraStatus("htmlpdf","❌ "+escapeHTML(e.message))}}
+async function signPDF(){
+ try{
+  const f=selectedFile("sign-input");if(!f){alert("Select PDF first.");return;}
+  const doc=await loadPDFLibDoc("sign-input"),txt=document.getElementById("sign-text").value||"Signed";
+  const size=clamp(Number(document.getElementById("sign-size")?.value||18),8,72),choice=document.getElementById("sign-page")?.value||"all";
+  const pages=doc.getPages(),indexes=choice==="first"?[0]:choice==="last"?[pages.length-1]:pages.map((_,i)=>i);
+  const font=await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  for(const i of indexes){
+   const p=pages[i],{width,height}=p.getSize(),tw=font.widthOfTextAtSize(txt,size),pos=document.getElementById("sign-position")?.value||"bottom-right";
+   let x=40,y=35;if(pos==="bottom-right")x=width-tw-40;if(pos==="center"){x=(width-tw)/2;y=(height-size)/2;}if(pos==="top-right"){x=width-tw-40;y=height-size-35;}if(pos==="bottom-left")x=40;
+   p.drawText(txt,{x:Math.max(10,x),y:Math.max(10,y),size,font,opacity:.85});
+  }
+  await savePdfDoc(doc,f.name.replace(/\.pdf$/i,"")+"-signed.pdf");
+  extraStatus("sign","✅ Typed signature added to "+indexes.length+" page(s).");
+ }catch(e){extraStatus("sign","❌ "+escapeHTML(e.message||e));}
+}
+async function watermarkPDF(){
+ try{
+  const f=selectedFile("watermark-input");if(!f){alert("Select PDF first.");return;}
+  const doc=await loadPDFLibDoc("watermark-input"),txt=document.getElementById("watermark-text").value||"WATERMARK";
+  const op=clamp(Number(document.getElementById("watermark-opacity").value||25),5,100)/100,pos=document.getElementById("watermark-position").value||"center";
+  const indexes=parseRequestedPages(document.getElementById("watermark-pages")?.value,doc.getPageCount());
+  const font=await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  for(const pageNo of indexes){
+   const p=doc.getPages()[pageNo-1],{width,height}=p.getSize(),size=Math.max(18,Math.min(48,width/10)),tw=font.widthOfTextAtSize(txt,size);
+   let x=(width-tw)/2,y=(height-size)/2;if(pos==="top")y=height-size-35;if(pos==="bottom")y=35;
+   p.drawText(txt,{x:Math.max(8,x),y:Math.max(8,y),size,font,opacity:op,rotate:pos==="center"?PDFLib.degrees(-35):PDFLib.degrees(0)});
+  }
+  await savePdfDoc(doc,f.name.replace(/\.pdf$/i,"")+"-watermarked.pdf");
+  extraStatus("watermark","✅ Watermark added to "+indexes.length+" page(s).");
+ }catch(e){extraStatus("watermark","❌ "+escapeHTML(e.message||e));}
+}
+async function htmlToPDF(){
+ const html=document.getElementById("htmlpdf-input")?.value||"";
+ if(!html.trim()){alert("Paste HTML first.");return;}
+ if(!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("htmlpdf","❌ HTML/PDF libraries did not load. Reload with internet access.");return;}
+ let holder=null;
+ try{
+  holder=document.createElement("div");holder.innerHTML=html;
+  holder.style.cssText="position:fixed;left:-100000px;top:0;width:794px;background:white;color:black;padding:40px;overflow-wrap:anywhere";
+  document.body.appendChild(holder);
+  const size=(document.getElementById("htmlpdf-size")?.value||"A4").toLowerCase();
+  const orientation=document.getElementById("htmlpdf-orient")?.value==="l"?"landscape":"portrait";
+  const scale=Number(document.getElementById("htmlpdf-scale")?.value||1.5);
+  extraStatus("htmlpdf","Rendering HTML… ⏳");
+  const canvas=await html2canvas(holder,{scale,useCORS:true,backgroundColor:"#ffffff"});
+  const pdf=new jsPDF({orientation,unit:"pt",format:size,compress:true});
+  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/canvas.width,pagePx=pageH/ratio;
+  for(let y=0,pg=0;y<canvas.height;y+=pagePx,pg++){
+   const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
+   part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+   if(pg)pdf.addPage(size,orientation);
+   pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+  }
+  dlBlob(pdf.output("blob"),"HTML.pdf");
+  extraStatus("htmlpdf","✅ HTML converted using "+size.toUpperCase()+" "+orientation+". Output is image-based.");
+  canvas.width=1;canvas.height=1;
+ }catch(e){extraStatus("htmlpdf","❌ "+escapeHTML(e.message||e));}
+ finally{if(holder?.parentNode)holder.remove();}
+}
 async function unlockPDF(){
   const f=selectedFile('unlock-input');
   const pw=document.getElementById('unlock-password')?.value||'';
@@ -6964,7 +7081,20 @@ function syncOrganizeOrder(){document.getElementById('organize-order').value=org
 async function organizePDF(){
  try{const f=selectedFile('organize-input');if(!f){alert('Select PDF first.');return}const doc=await loadPDFLibDoc('organize-input');let order=organizeState.length?organizeState.map(n=>n-1):document.getElementById('organize-order').value.split(',').map(x=>parseInt(x.trim(),10)-1).filter(x=>x>=0&&x<doc.getPageCount());if(document.getElementById('organize-action')?.value==='reverse')order=order.reverse();if(!order.length)throw new Error('Keep at least one page.');const out=await PDFLib.PDFDocument.create();const pages=await out.copyPages(doc,order);pages.forEach(p=>out.addPage(p));await savePdfDoc(out,f.name.replace(/\.pdf$/i,'')+'-organized.pdf');extraStatus('organize','✅ Pages organized.');}catch(e){extraStatus('organize','❌ '+escapeHTML(e.message))}
 }
-async function addPageNumbers(){try{const f=selectedFile('pagenum-input'),doc=await loadPDFLibDoc('pagenum-input'),pos=document.getElementById('pagenum-position').value,start=+document.getElementById('pagenum-start').value||1;doc.getPages().forEach((p,i)=>{const {width,height}=p.getSize(),txt=String(start+i),size=12;let x=width/2-5,y=20;if(pos==='bottom-right')x=width-35;if(pos==='top-right'){x=width-35;y=height-20}p.drawText(txt,{x,y,size})});await savePdfDoc(doc,f.name.replace(/\.pdf$/i,'')+'-numbered.pdf');extraStatus('pagenum','✅ Page numbers added.')}catch(e){extraStatus('pagenum','❌ '+escapeHTML(e.message))}}
+async function addPageNumbers(){
+ try{
+  const f=selectedFile("pagenum-input");if(!f){alert("Select PDF first.");return;}
+  const doc=await loadPDFLibDoc("pagenum-input"),pos=document.getElementById("pagenum-position").value,start=Math.max(1,Number(document.getElementById("pagenum-start").value)||1),format=document.getElementById("pagenum-format")?.value||"number";
+  const indexes=parseRequestedPages(document.getElementById("pagenum-pages")?.value,doc.getPageCount()),font=await doc.embedFont(PDFLib.StandardFonts.Helvetica),total=doc.getPageCount();
+  indexes.forEach((pageNo,i)=>{
+   const p=doc.getPages()[pageNo-1],{width,height}=p.getSize(),n=start+i,txt=format==="page"?"Page "+n:format==="slash"?n+" / "+total:String(n),size=12,tw=font.widthOfTextAtSize(txt,size);
+   let x=(width-tw)/2,y=20;if(pos==="bottom-right")x=width-tw-25;if(pos==="bottom-left")x=25;if(pos==="top-right"){x=width-tw-25;y=height-size-20;}
+   p.drawText(txt,{x:Math.max(8,x),y:Math.max(8,y),size,font});
+  });
+  await savePdfDoc(doc,f.name.replace(/\.pdf$/i,"")+"-numbered.pdf");
+  extraStatus("pagenum","✅ Page numbers added to "+indexes.length+" page(s).");
+ }catch(e){extraStatus("pagenum","❌ "+escapeHTML(e.message||e));}
+}
 async function ocrPDF(){const f=selectedFile('ocr-input');if(!f){alert('Select scanned PDF first.');return}if(!window.Tesseract){extraStatus('ocr','❌ OCR engine not loaded. Check internet connection and reload.');return}try{const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let text='';const lang=document.getElementById('ocr-lang').value,scale=+(document.getElementById('ocr-scale')?.value||2),outMode=document.getElementById('ocr-output')?.value||'txt';const pages=[];for(let i=1;i<=pdf.numPages;i++){extraStatus('ocr',`OCR page ${i}/${pdf.numPages}... ⏳`);const p=await pdf.getPage(i),v=p.getViewport({scale}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;const r=await Tesseract.recognize(c.toDataURL('image/png'),lang);pages.push({page:i,text:r.data.text||''});text+=`\n--- Page ${i} ---\n${r.data.text||''}\n`}if(outMode==='json'){dlBlob(new Blob([JSON.stringify({source:f.name,pages},null,2)],{type:'application/json'}),f.name.replace(/\.pdf$/i,'')+'-OCR.json')}else{dlBlob(new Blob([text],{type:'text/plain;charset=utf-8'}),f.name.replace(/\.pdf$/i,'')+'-OCR.txt')}extraStatus('ocr','✅ OCR completed.')}catch(e){extraStatus('ocr','❌ '+escapeHTML(e.message))}}
 
 
