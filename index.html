@@ -2727,28 +2727,46 @@ function openSmartScanCamera(){
 window.__nativeScanPageHandlerV2=true;
 window.SuperConverterNativeResult=function(type,data){
     const status=document.getElementById("native-scan-status");
+    const jpgPanel=document.getElementById("panel-jpgpdf");
+    const isJpg=jpgPanel&&!jpgPanel.classList.contains("hidden");
     if(type==="scanPage" && data && data.dataUrl){
         try{
             const raw=atob(data.dataUrl.split(",")[1]||"");
             const bytes=new Uint8Array(raw.length);
             for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-            const url=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));
-            scannedPages.push(url);
-            renderPages();
-            if(status)status.innerText="Importing scanned pages… "+(data.index||scannedPages.length)+"/"+(data.total||"?");
+            const blob=new Blob([bytes],{type:"image/jpeg"});
+            if(isJpg){
+                const file=new File([blob],"Scanned_Page_"+(data.index||Date.now())+".jpg",{type:"image/jpeg",lastModified:Date.now()});
+                addJpgPdfCameraPhoto([file]);
+                const jpgStatus=document.getElementById("jpgpdf-status");
+                if(jpgStatus)jpgStatus.innerText="Importing scanned photos… "+(data.index||"")+"/"+(data.total||"?");
+            }else{
+                const url=URL.createObjectURL(blob);
+                scannedPages.push(url);
+                renderPages();
+                if(status)status.innerText="Importing scanned pages… "+(data.index||scannedPages.length)+"/"+(data.total||"?");
+            }
         }catch(error){
             console.error("Could not import native scan page",error);
-            if(status)status.innerText="Could not import one scanned page: "+(error.message||error);
+            const jpgStatus=document.getElementById("jpgpdf-status");
+            if(isJpg&&jpgStatus)jpgStatus.innerText="Could not import scan photo: "+(error.message||error);
+            else if(status)status.innerText="Could not import one scanned page: "+(error.message||error);
         }
         return;
     }
     if(type==="scanCompleted" && data){
+        if(isJpg||data.targetPanel==="jpgpdf"){
+            extraStatus("jpgpdf","✓ "+(data.importedPages||0)+" scanned photo(s) added. Review the image list and create the PDF.");
+            return;
+        }
         if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+" · "+(scannedPages.length||data.pages||0)+" page(s) ready below. You can scan again or save a new PDF.";
         renderPages();
     }else if(type==="scanFailed"){
-        if(status)status.innerText="Scanner error: "+String(data||"Please try again.");
+        if(isJpg)extraStatus("jpgpdf","❌ Scanner error: "+String(data||"Please try again."));
+        else if(status)status.innerText="Scanner error: "+String(data||"Please try again.");
     }else if(type==="scanCancelled"){
-        if(status)status.innerText="Scan cancelled. You can start a new scan anytime.";
+        if(isJpg)extraStatus("jpgpdf","Scan cancelled.");
+        else if(status)status.innerText="Scan cancelled. You can start a new scan anytime.";
     }
 };
 function handleScanFile(inputOrFile){
