@@ -4815,8 +4815,22 @@ async function saveScannedPDF(){
 
         btn.innerText="Finalizing PDF…";
         const bytes=await pdf.save({useObjectStreams:true});
-        // Smart Scan already asked for the filename above. Download directly
-        // instead of opening the shared "Your File Is Ready" modal (second prompt).
+        // Android WebView cannot reliably download blob: URLs. Send the finished
+        // PDF bytes to the native Downloads writer so gallery and mixed pages save too.
+        if(window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==="function"){
+            btn.innerText="Saving PDF to Downloads…";
+            const status=document.getElementById("native-scan-status");
+            if(status)status.innerText="Preparing "+filename+".pdf for Downloads…";
+            let binary="";
+            const chunkSize=0x8000;
+            for(let offset=0;offset<bytes.length;offset+=chunkSize){
+                binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+chunkSize,bytes.length)));
+            }
+            const base64=btoa(binary);
+            window.SuperConverterNative.postMessage("saveGeneratedPdf:"+filename+"|"+base64);
+            return;
+        }
+        // Browser fallback: download directly without opening a second filename prompt.
         downloadBlobNow(
             new Blob([bytes],{type:"application/pdf"}),
             filename.endsWith(".pdf")?filename:filename+".pdf"
