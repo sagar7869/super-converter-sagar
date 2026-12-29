@@ -276,8 +276,16 @@ class MainActivity : ComponentActivity() {
                         """.trimIndent(),
                         null
                     )
+                    val installedInfo = packageManager.getPackageInfo(packageName, 0)
+                    val installedVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        installedInfo.longVersionCode
+                    } else {
+                        @Suppress("DEPRECATION")
+                        installedInfo.versionCode.toLong()
+                    }
+                    val installedVersionName = JSONObject.quote(installedInfo.versionName ?: "unknown")
                     view.evaluateJavascript(
-                        "window.__SC_NATIVE_APP_VERSION={versionCode:${BuildConfig.VERSION_CODE},versionName:${JSONObject.quote(BuildConfig.VERSION_NAME)}};window.__SC_CHECK_UPDATES&&window.__SC_CHECK_UPDATES();",
+                        "window.__SC_NATIVE_APP_VERSION={versionCode:$installedVersionCode,versionName:$installedVersionName};window.__SC_CHECK_UPDATES&&window.__SC_CHECK_UPDATES();",
                         null
                     )
                 }
