@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VENDOR="$ROOT/android/app/src/main/assets/vendor"
-mkdir -p "$VENDOR/tesseract/lang-data"
+mkdir -p "$VENDOR/tesseract/lang-data" "$VENDOR/licenses"
 
 fetch() {
   local url="$1" target="$2" min_bytes="$3"
@@ -40,6 +40,19 @@ fetch "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0/tesseract-core-simd-
 fetch "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0/tesseract-core-simd-lstm.wasm" "$VENDOR/tesseract/tesseract-core-simd-lstm.wasm" 1000000
 fetch "https://tessdata.projectnaptha.com/4.0.0/eng.traineddata.gz" "$VENDOR/tesseract/lang-data/eng.traineddata.gz" 1000000
 fetch "https://tessdata.projectnaptha.com/4.0.0/hin.traineddata.gz" "$VENDOR/tesseract/lang-data/hin.traineddata.gz" 1000000
+
+# Preserve upstream notices alongside the redistributed binaries.
+fetch "https://raw.githubusercontent.com/Hopding/pdf-lib/v1.17.1/LICENSE.md" "$VENDOR/licenses/pdf-lib-MIT.txt" 500
+fetch "https://raw.githubusercontent.com/mozilla/pdf.js/v3.11.174/LICENSE" "$VENDOR/licenses/pdfjs-Apache-2.0.txt" 500
+fetch "https://raw.githubusercontent.com/dolanmiu/docx/master/LICENSE" "$VENDOR/licenses/docx-MIT.txt" 500
+fetch "https://raw.githubusercontent.com/smither777/pdf-encrypt/main/LICENSE" "$VENDOR/licenses/pdf-encrypt-MIT.txt" 500
+fetch "https://raw.githubusercontent.com/parallax/jsPDF/v2.5.1/LICENSE" "$VENDOR/licenses/jspdf-MIT.txt" 500
+fetch "https://raw.githubusercontent.com/niklasvh/html2canvas/v1.4.1/LICENSE" "$VENDOR/licenses/html2canvas-MIT.txt" 500
+fetch "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/LICENSE" "$VENDOR/licenses/mammoth-BSD-2-Clause.txt" 500
+fetch "https://raw.githubusercontent.com/SheetJS/sheetjs/v0.18.5/LICENSE" "$VENDOR/licenses/sheetjs-Apache-2.0.txt" 500
+fetch "https://raw.githubusercontent.com/naptha/tesseract.js/master/LICENSE.md" "$VENDOR/licenses/tesseract.js-Apache-2.0.txt" 500
+fetch "https://raw.githubusercontent.com/naptha/tesseract.js-core/master/LICENSE" "$VENDOR/licenses/tesseract-core-Apache-2.0.txt" 500
+fetch "https://raw.githubusercontent.com/opencv/opencv/4.9.0/LICENSE" "$VENDOR/licenses/opencv-Apache-2.0.txt" 500
 
 echo "Offline vendor bundle ready:"
 du -sh "$VENDOR"
