@@ -5,6 +5,8 @@ on:
     branches: [nextgen-platform]
     paths:
       - 'android/**'
+      - 'index.html'
+      - 'pdf-editor.html'
       - '.github/workflows/android-build.yml'
   pull_request:
     branches: [main]
@@ -24,6 +26,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Validate inline JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          for (const file of ['index.html', 'pdf-editor.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const tags = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+            let checked = 0;
+            for (const [, attrs, source] of tags) {
+              if (/\\bsrc\\s*=/.test(attrs) || !source.trim()) continue;
+              new vm.Script(source, { filename: file + ':inline-' + (++checked) });
+            }
+            console.log(file + ': ' + checked + ' inline script(s) passed syntax check');
+          }
+          NODE
       - name: Build debug APK
         run: gradle -p android assembleDebug
       - name: Upload debug APK
