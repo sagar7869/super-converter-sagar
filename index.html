@@ -7121,7 +7121,28 @@ async function renderOrganizePreview(pdf){
 }
 function syncOrganizeOrder(){document.getElementById('organize-order').value=organizeState.join(',')}
 async function organizePDF(){
- try{const f=selectedFile('organize-input');if(!f){alert('Select PDF first.');return}const doc=await loadPDFLibDoc('organize-input');let order=organizeState.length?organizeState.map(n=>n-1):document.getElementById('organize-order').value.split(',').map(x=>parseInt(x.trim(),10)-1).filter(x=>x>=0&&x<doc.getPageCount());if(document.getElementById('organize-action')?.value==='reverse')order=order.reverse();if(!order.length)throw new Error('Keep at least one page.');const out=await PDFLib.PDFDocument.create();const pages=await out.copyPages(doc,order);pages.forEach(p=>out.addPage(p));await savePdfDoc(out,f.name.replace(/\.pdf$/i,'')+'-organized.pdf');extraStatus('organize','✅ Pages organized.');}catch(e){extraStatus('organize','❌ '+escapeHTML(e.message))}
+ try{
+  const f=selectedFile('organize-input');if(!f){alert('Select PDF first.');return}
+  const doc=await loadPDFLibDoc('organize-input'),total=doc.getPageCount(),action=document.getElementById('organize-action')?.value||'custom';
+  const raw=document.getElementById('organize-order')?.value?.trim()||'';
+  let order;
+  if(action==='reverse'){
+   order=organizeState.length?organizeState.map(n=>n-1):Array.from({length:total},(_,i)=>i);
+   order=order.reverse();
+  }else if(raw){
+   const values=raw.split(',').map(x=>x.trim());
+   if(values.some(x=>!/^\\d+$/.test(x)))throw new Error('Use comma-separated page numbers, for example 3,1,2,4.');
+   order=values.map(x=>Number(x)-1);
+   if(order.some(x=>x<0||x>=total))throw new Error('Page numbers must be between 1 and '+total+'.');
+  }else{
+   order=organizeState.map(n=>n-1);
+  }
+  if(!order.length)throw new Error('Keep at least one page.');
+  const out=await PDFLib.PDFDocument.create(),pages=await out.copyPages(doc,order);
+  pages.forEach(p=>out.addPage(p));
+  await savePdfDoc(out,f.name.replace(/\\.pdf$/i,'')+'-organized.pdf');
+  extraStatus('organize','✅ '+order.length+' page(s) organized. Repeated numbers duplicate pages; omitted numbers are removed.');
+ }catch(e){extraStatus('organize','❌ '+escapeHTML(e.message||e))}
 }
 async function addPageNumbers(){
  try{
