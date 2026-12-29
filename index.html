@@ -81,7 +81,16 @@
       };
       script.onload = function(){
         if(window.cv && window.cv.Mat){ finish(); return; }
-        // Some OpenCV builds expose the runtime callback on cv rather than Module.
+        // npm OpenCV bundles may expose cv as a Promise; official builds expose
+        // an onRuntimeInitialized callback. Support both initialization styles.
+        if(window.cv && typeof window.cv.then === "function"){
+          window.cv.then(function(instance){
+            window.cv=instance;
+            if(window.cv && window.cv.Mat) finish();
+            else finish(new Error("OpenCV runtime did not expose document detection."));
+          }).catch(function(error){finish(error);});
+          return;
+        }
         if(window.cv){
           const previousCvReady = window.cv.onRuntimeInitialized;
           window.cv.onRuntimeInitialized = function(){
