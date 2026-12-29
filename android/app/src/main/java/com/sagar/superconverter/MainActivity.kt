@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity() {
         val imageBytes = try {
             contentResolver.openInputStream(uri)?.use { readBounded(it) }
                 ?: contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-                    FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
+                    FileInputStream(descriptor.fileDescriptor).use { readBounded(it) }
                 }
                 ?: error("Scanner image URI returned no readable data.")
         } catch (streamError: Exception) {
