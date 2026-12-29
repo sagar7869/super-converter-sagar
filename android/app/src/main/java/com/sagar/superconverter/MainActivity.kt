@@ -106,6 +106,9 @@ class MainActivity : ComponentActivity() {
                 // The Smart Scan camera input has capture="environment". Route it to
                 // ML Kit instead of Android's document picker (which looks like file selection).
                 if (fileChooserParams?.isCaptureEnabled == true) {
+                    // Complete the current WebView chooser request before opening the
+                    // native scanner; otherwise the input can remain locked after one scan.
+                    filePathCallback?.onReceiveValue(null)
                     this@MainActivity.filePathCallback?.onReceiveValue(null)
                     this@MainActivity.filePathCallback = null
                     startDocumentScanner()
