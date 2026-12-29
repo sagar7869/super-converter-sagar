@@ -2,3 +2,4 @@ VERSION_CODE=14
 VERSION_NAME=1.1.3
 RELEASE_NOTES="Added in-app update checking, update notifications, and Android installer handoff."
 # retry signed build after workflow path fix
+# retry after Gradle invocation correction
