@@ -518,7 +518,33 @@ class MainActivity : ComponentActivity() {
     private fun registerSystemDownload(name: String, location: String, savedUri: String) {
         try {
             val filePath = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                File(
+                val uri = android.net.Uri.parse(savedUri)
+                val columns = arrayOf(
+                    MediaStore.MediaColumns.DATA,
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.RELATIVE_PATH
+                )
+                var resolved: String? = null
+                contentResolver.query(uri, columns, null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val dataIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+                        val displayIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                        val relativeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+                        if (dataIndex >= 0 && !cursor.isNull(dataIndex)) {
+                            resolved = cursor.getString(dataIndex)
+                        } else if (displayIndex >= 0 && relativeIndex >= 0) {
+                            val relative = cursor.getString(relativeIndex).orEmpty()
+                            val display = cursor.getString(displayIndex).orEmpty()
+                            if (display.isNotBlank()) {
+                                resolved = File(
+                                    Environment.getExternalStorageDirectory(),
+                                    relative.trimStart('/') + display
+                                ).absolutePath
+                            }
+                        }
+                    }
+                }
+                resolved ?: File(
                     File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Super Converter"),
                     name
                 ).absolutePath
