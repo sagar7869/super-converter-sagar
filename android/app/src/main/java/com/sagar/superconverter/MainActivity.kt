@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
                           // Always open the native multi-page scanner from the camera button.
                           // This avoids WebView deciding to show a one-file picker instead.
                           if(scan){
-                            var cameraButton=scan.querySelector('button[onclick*="camera-input"]');
+                            var cameraButton=scan.querySelector('.camera-box[onclick*="camera-input"]');
                             if(cameraButton&&!cameraButton.dataset.nativeScannerBound){
                               cameraButton.dataset.nativeScannerBound='1';
                               cameraButton.removeAttribute('onclick');
