@@ -31,8 +31,7 @@ fetch "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" "$VE
 fetch "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js" "$VENDOR/tesseract.min.js" 50000
 
 # Smart Scan automatic document-edge detection.
-fetch "https://docs.opencv.org/4.9.0/opencv.js" "$VENDOR/opencv.js" 100000
-fetch "https://docs.opencv.org/4.9.0/opencv_js.wasm" "$VENDOR/opencv_js.wasm" 1000000
+fetch "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.9.0-release.3/dist/opencv.js" "$VENDOR/opencv.js" 1000000
 
 # OCR worker, WebAssembly core, and offline English + Hindi language data.
 fetch "https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/worker.min.js" "$VENDOR/tesseract/worker.min.js" 10000
