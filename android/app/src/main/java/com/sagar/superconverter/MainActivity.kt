@@ -240,6 +240,17 @@ class MainActivity : ComponentActivity() {
                             val requestedName = message.data.orEmpty().removePrefix("saveScannedPdf:")
                             runOnUiThread { savePendingScannedPdf(requestedName) }
                         }
+                        message.data?.startsWith("saveGeneratedPdf:") == true -> {
+                            val payload = message.data.orEmpty().removePrefix("saveGeneratedPdf:")
+                            val separator = payload.indexOf('|')
+                            if (separator > 0 && separator < payload.lastIndex) {
+                                val requestedName = payload.substring(0, separator)
+                                val encodedPdf = payload.substring(separator + 1)
+                                runOnUiThread { saveGeneratedPdf(encodedPdf, requestedName) }
+                            } else {
+                                notifyWeb("scanFailed", JSONObject.quote("Could not read the generated PDF data. Please try saving again."))
+                            }
+                        }
                     }
                 }
             }
@@ -364,6 +375,57 @@ class MainActivity : ComponentActivity() {
         val input = contentResolver.openInputStream(sourceUri) ?: error("Could not read scanned PDF.")
         input.use { source -> FileOutputStream(file).use { output -> source.copyTo(output) } }
         return SavedPdf(name, android.net.Uri.fromFile(file).toString(), "App storage / Downloads / Super Converter")
+    }
+
+    private fun savePdfBytesToDownloads(pdfBytes: ByteArray, requestedName: String): SavedPdf {
+        val cleanBase = requestedName.trim().replace(Regex("[\\\\/:*?\\\"<>|]"), "_")
+            .removeSuffix(".pdf").removeSuffix(".PDF").ifBlank { "Scanned_Document" }
+        val name = "$cleanBase.pdf"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.RELATIVE_PATH, "Download/Super Converter")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val destination = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: error("Could not create the PDF in Downloads.")
+            try {
+                contentResolver.openOutputStream(destination)?.use { output -> output.write(pdfBytes) }
+                    ?: error("Could not write the generated PDF.")
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                contentResolver.update(destination, values, null, null)
+                return SavedPdf(name, destination.toString(), "Downloads / Super Converter")
+            } catch (error: Exception) {
+                contentResolver.delete(destination, null, null)
+                throw error
+            }
+        }
+        val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Super Converter")
+        if (!folder.exists() && !folder.mkdirs()) error("Could not create the app download folder.")
+        val file = File(folder, name)
+        FileOutputStream(file).use { output -> output.write(pdfBytes) }
+        return SavedPdf(name, android.net.Uri.fromFile(file).toString(), "App storage / Downloads / Super Converter")
+    }
+
+    private fun saveGeneratedPdf(encodedPdf: String, requestedName: String) {
+        try {
+            val pdfBytes = Base64.decode(encodedPdf, Base64.DEFAULT)
+            if (pdfBytes.isEmpty() || pdfBytes.size < 5 ||
+                pdfBytes[0] != '%'.code.toByte() || pdfBytes[1] != 'P'.code.toByte() ||
+                pdfBytes[2] != 'D'.code.toByte() || pdfBytes[3] != 'F'.code.toByte()
+            ) error("Generated PDF data is invalid. Please retry.")
+            val saved = savePdfBytesToDownloads(pdfBytes, requestedName)
+            val payload = JSONObject()
+                .put("name", saved.name)
+                .put("uri", saved.uri)
+                .put("location", saved.location)
+            notifyWeb("scanSaved", payload.toString())
+            postDownloadNotification(saved.name, saved.location)
+        } catch (error: Exception) {
+            notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Could not save the generated PDF."))
+        }
     }
 
     private fun savePendingScannedPdf(requestedName: String) {
