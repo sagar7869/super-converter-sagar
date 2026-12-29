@@ -1238,16 +1238,16 @@ body{background:radial-gradient(circle at 20% 0%,rgba(99,102,241,.10),transparen
 .v4-empty{padding:14px;border:1px solid #334155;border-radius:10px;color:#94a3b8;background:#0f172a;text-align:center;}
 <style id="smart-scan-jpgpdf-parity">
 #panel-scan{padding:14px!important;text-align:left}
-#panel-scan .smart-scan-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 12px}
-#panel-scan .smart-scan-actions button{min-width:0;min-height:76px;padding:12px 8px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:800}
-#panel-scan .smart-scan-actions button small{font-size:10px;font-weight:500;opacity:.78}
+#panel-scan .smart-scan-source-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;margin:12px 0}
+#panel-scan .smart-scan-source-actions .extra-drop{min-height:76px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin:0}
+#panel-scan .smart-scan-source-actions .jpgpdf-camera-btn{min-height:76px;margin:0!important;font-weight:850}
 #panel-scan .smart-scan-status{margin:8px 0 12px;padding:9px 11px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.035);text-align:left}
 #panel-scan .scan-heading{margin:14px 0 8px}
 #panel-scan .save-box{margin-top:12px;padding:12px;border-radius:12px}
 #panel-scan .pdf-options{margin-bottom:9px}
 #panel-scan #save-pdf-btn{min-height:46px}
 #panel-scan .scanned-grid{gap:9px}
-@media(max-width:520px){#panel-scan .smart-scan-actions{grid-template-columns:1fr}#panel-scan .smart-scan-actions button{min-height:64px}}
+@media(max-width:520px){#panel-scan .smart-scan-source-actions{grid-template-columns:1fr}#panel-scan .smart-scan-source-actions .extra-drop,#panel-scan .smart-scan-source-actions .jpgpdf-camera-btn{min-height:64px}}
 </style>
 </style>
 <style id="professional-extra-tools-css">
@@ -1701,17 +1701,9 @@ SMART SCAN
 
     <p class="tool-desc">Capture or select document pages, edit each page, then create a PDF. Scanning and PDF creation are processed on this device.</p>
 
-    <div class="smart-scan-actions jpgpdf-source-actions">
-        <button id="smart-scan-camera-btn" type="button" class="primary-btn jpgpdf-camera-btn smart-scan-camera-btn" onclick="openSmartScanCamera()">
-            <span class="smart-scan-action-icon">📷</span>
-            <span>SCAN WITH CAMERA</span>
-            <small>Multi-page document scanner</small>
-        </button>
-        <button id="smart-scan-gallery-btn" type="button" class="primary-btn jpgpdf-camera-btn smart-scan-gallery-btn" onclick="document.getElementById('gallery-input').click()">
-            <span class="smart-scan-action-icon">🖼️</span>
-            <span>SELECT FROM GALLERY</span>
-            <small>Choose one or more photos</small>
-        </button>
+    <div class="jpgpdf-source-actions smart-scan-source-actions">
+        <div class="extra-drop" data-pick="gallery-input">🖼️ <b>Select Images</b><br><small>Choose multiple document photos</small></div>
+        <button type="button" class="primary-btn jpgpdf-camera-btn" onclick="openSmartScanCamera()">📸 Open Camera & Scan Pages</button>
     </div>
 
     <input
