@@ -9,9 +9,11 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
@@ -81,31 +83,41 @@ class MainActivity : ComponentActivity() {
                 return@registerForActivityResult
             }
             val pages = scan.pages.orEmpty()
-            // Keep the scanner PDF in temporary app-owned storage. Do not publish it
-            // to Downloads until the user reviews thumbnails and taps Save as PDF.
+            // The scanner's PDF is authoritative. JPEG page results normally provide
+            // the fastest previews; if those are missing, render thumbnails from the
+            // returned PDF so Next can never leave the review area empty.
             webView.evaluateJavascript(
                 "(function(){var p=document.getElementById('panel-jpgpdf');return p&&!p.classList.contains('hidden')?'jpgpdf':'scan';})()"
             ) { panelValue ->
                 try {
                     val activePanel = panelValue?.trim('"') ?: "scan"
                     pendingScanPdfUri = if (activePanel == "scan") pdfUri else null
-                    pages.forEachIndexed { index, page ->
+                    val pdfPageCount = scan.pdf?.pageCount ?: 0
+                    val totalPages = maxOf(pdfPageCount, pages.size)
+                    if (totalPages <= 0) error("The scanner returned a PDF with no pages.")
+                    for (index in 0 until totalPages) {
                         try {
+                            val preview = if (index < pages.size) {
+                                pageImageDataUrl(pages[index].imageUri)
+                            } else {
+                                pdfPageImageDataUrl(pdfUri, index)
+                            }
                             val pagePayload = JSONObject()
                                 .put("index", index + 1)
-                                .put("total", pages.size)
-                                .put("dataUrl", pageImageDataUrl(page.imageUri))
+                                .put("total", totalPages)
+                                .put("dataUrl", preview)
                             notifyWeb("scanPage", pagePayload.toString())
                         } catch (pageError: Exception) {
-                            android.util.Log.w("SuperConverter", "Could not return scanned page ${index + 1}", pageError)
+                            android.util.Log.e("SuperConverter", "Could not render scanned page ${index + 1}", pageError)
+                            throw pageError
                         }
                     }
                     val payload = JSONObject()
                         .put("name", "Scanned pages ready")
                         .put("uri", "")
                         .put("location", "Not saved yet")
-                        .put("pages", scan.pdf?.pageCount ?: pages.size)
-                        .put("importedPages", pages.size)
+                        .put("pages", totalPages)
+                        .put("importedPages", totalPages)
                         .put("targetPanel", activePanel)
                     notifyWeb("scanCompleted", payload.toString())
                 } catch (error: Exception) {
@@ -181,147 +193,33 @@ class MainActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 if (url.startsWith(appUrl)) {
+                    // The APK loads the exact nextgen-platform UI bundled with this build.
+                    // Only add the native PDF Editor shortcut here; Smart Scan callbacks
+                    // and its review/save controls are implemented by that bundled page.
                     view.evaluateJavascript(
                         """
                         (function(){
-                          var scan=document.getElementById('panel-scan');
-                          if(scan&&!document.getElementById('native-scan-status')){
-                            var s=document.createElement('div');
-                            s.id='native-scan-status';s.className='tool-desc';
-                            s.setAttribute('role','status');s.setAttribute('aria-live','polite');
-                            s.style.marginTop='8px';
-                            var camera=scan.querySelector('.camera-box');
-                            if(camera)camera.insertAdjacentElement('afterend',s);else scan.appendChild(s);
-                          }
-                          // Always open the native multi-page scanner from the camera button.
-                          // This avoids WebView deciding to show a one-file picker instead.
-                          function bindNativeScannerButton(button,fallbackInputId){
-                            if(!button||button.dataset.nativeScannerBound)return;
-                            button.dataset.nativeScannerBound='1';
-                            button.removeAttribute('onclick');
-                            button.addEventListener('click',function(event){
-                              event.preventDefault();
-                              if(window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==='function'){
-                                window.SuperConverterNative.postMessage('launchScanner');
-                              }else{
-                                var input=document.getElementById(fallbackInputId);
-                                if(input)input.click();
-                              }
-                            });
-                          }
-                          if(scan)bindNativeScannerButton(scan.querySelector('.camera-box[onclick*="camera-input"]'),'camera-input');
-                          var jpgPanel=document.getElementById('panel-jpgpdf');
-                          if(jpgPanel)bindNativeScannerButton(jpgPanel.querySelector('.jpgpdf-camera-btn'),'jpgpdf-camera-input');
-                          // Keep the Android WebView visually stable instead of flashing
-                          // entrance/shimmer animations while the published page initializes.
-                          if(!document.getElementById('android-stable-ui-style')){
-                            var stableStyle=document.createElement('style');
-                            stableStyle.id='android-stable-ui-style';
-                            stableStyle.textContent='html,body{background-color:#0b1120!important;transition:none!important} .tool-card,.panel,.options-panel,.extra-drop,.camera-box,.save-box,.output-modal-box{animation:none!important;transition:box-shadow .18s ease,border-color .18s ease!important} .drop-zone:before,.extra-drop:before{animation:none!important;opacity:0!important}';
-                            document.head.appendChild(stableStyle);
-                          }
-                          // Published web UI may be older than this APK. Override only
-                          // Smart Scan save so Next previews pages and Save asks for a name.
-                          window.saveScannedPDF=async function(){
-                            if(!window.scannedPages||!window.scannedPages.length){alert('Please scan at least one page.');return;}
-                            var filename=await window.v16AskName('Save Scanned PDF','Enter the file name for your scanned PDF.','HD_Scanned_Document');
-                            if(!filename)return;
-                            var btn=document.getElementById('save-pdf-btn');
-                            if(btn){btn.disabled=true;btn.innerText='Saving PDF…';}
-                            var status=document.getElementById('native-scan-status');
-                            if(status)status.innerText='Saving '+filename+'.pdf to Downloads…';
-                            try{window.SuperConverterNative.postMessage('saveScannedPdf:'+filename);}
-                            catch(error){
-                              if(btn){btn.disabled=false;btn.innerText='💾 SAVE AS PDF';}
-                              if(status)status.innerText='Save failed: '+(error.message||error);
-                            }
-                          };
-                          // Older published web pages only receive the final native PDF
-                          // callback. Bridge each JPEG page into the existing thumbnail/PDF flow.
-                          if(!window.__nativeScanPageHandlerV2){
-                            var previous=window.SuperConverterNativeResult;
-                            window.SuperConverterNativeResult=function(type,data){
-                              var status=document.getElementById('native-scan-status');
-                              if(type==='scanPage'&&data&&data.dataUrl){
-                                try{
-                                  var encoded=data.dataUrl.split(',')[1]||'';
-                                  var binary=atob(encoded),bytes=new Uint8Array(binary.length);
-                                  for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-                                  var jpgPanel=document.getElementById('panel-jpgpdf');
-                                  var isJpgPanel=jpgPanel&&!jpgPanel.classList.contains('hidden');
-                                  var blob=new Blob([bytes],{type:'image/jpeg'});
-                                  if(isJpgPanel&&typeof addJpgPdfCameraPhoto==='function'){
-                                    var file=new File([blob],'Scanned_Page_'+(data.index||Date.now())+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
-                                    addJpgPdfCameraPhoto([file]);
-                                    var jpgStatus=document.getElementById('jpgpdf-status');
-                                    if(jpgStatus)jpgStatus.innerText='Importing scanned photos… '+(data.index||'')+'/'+(data.total||'');
-                                  }else{
-                                    var pageUrl=URL.createObjectURL(blob);
-                                    if(typeof scannedPages!=='undefined')scannedPages.push(pageUrl);
-                                    if(typeof renderPages==='function')renderPages();
-                                    if(status)status.innerText='Importing scanned pages… '+(data.index||'')+'/'+(data.total||'');
-                                  }
-                                }catch(error){
-                                  var jpgStatus=document.getElementById('jpgpdf-status');
-                                  if(jpgStatus)jpgStatus.innerText='Could not import scan photo: '+(error.message||error);
-                                  else if(status)status.innerText='Could not import scan preview: '+(error.message||error);
-                                }
-                                return;
-                              }
-                              if(type==='scanCompleted'&&data){
-                                var jpgPanelDone=document.getElementById('panel-jpgpdf');
-                                var isJpgDone=data.targetPanel==='jpgpdf'||(jpgPanelDone&&!jpgPanelDone.classList.contains('hidden'));
-                                if(isJpgDone){
-                                  if(typeof extraStatus==='function')extraStatus('jpgpdf','✓ '+(data.importedPages||0)+' scanned photo(s) added. Review the image list and create the PDF.');
-                                  return;
-                                }
-                                if(typeof previous==='function')previous(type,data);
-                                if(typeof renderPages==='function')renderPages();
-                                var count=(typeof scannedPages!=='undefined')?scannedPages.length:0;
-                                if(status)status.innerText='✓ '+count+' page(s) ready. Review thumbnails, scan more pages, then tap SAVE AS PDF. Nothing has been saved yet.';
-                                return;
-                              }
-                              if(type==='scanFailed'){
-                                var jpgFail=document.getElementById('panel-jpgpdf');
-                                if(jpgFail&&!jpgFail.classList.contains('hidden')){if(typeof extraStatus==='function')extraStatus('jpgpdf','❌ Scanner error: '+String(data||'Please try again.'));return;}
-                                if(status)status.innerText='Scanner/save error: '+String(data||'Please try again.');
-                                var saveBtn=document.getElementById('save-pdf-btn');
-                                if(saveBtn){saveBtn.disabled=false;saveBtn.innerText='💾 SAVE AS PDF';}
-                                return;
-                              }
-                              if(type==='scanCancelled'){
-                                var jpgCancel=document.getElementById('panel-jpgpdf');
-                                if(jpgCancel&&!jpgCancel.classList.contains('hidden')){if(typeof extraStatus==='function')extraStatus('jpgpdf','Scan cancelled.');return;}
-                                if(status)status.innerText='Scan cancelled. You can start a new scan anytime.';
-                                return;
-                              }
-                              if(type==='scanSaved'){
-                                if(status)status.innerText='✓ '+(data.name||'Scanned PDF')+' saved in '+(data.location||'Downloads')+'. A notification will appear if notifications are allowed.';
-                                var savedBtn=document.getElementById('save-pdf-btn');
-                                if(savedBtn){savedBtn.disabled=false;savedBtn.innerText='💾 SAVE AS PDF';}
-                                return;
-                              }
-                              if(typeof previous==='function')previous(type,data);
-                            };
-                            window.__nativeScanPageHandlerV2=true;
-                          }
                           if(!document.getElementById('tab-pdfeditor-native')){
-                            var g=document.querySelector('.tool-grid');
-                            if(g){
-                              var b=document.createElement('button');
-                              b.id='tab-pdfeditor-native';b.className='tool-card';b.type='button';
-                              b.textContent='✏️ Edit PDF';
-                              b.addEventListener('click',function(){location.href='https://appassets.androidplatform.net/assets/pdf-editor.html'});
-                              g.appendChild(b);
+                            var grid=document.querySelector('.tool-grid');
+                            if(grid){
+                              var button=document.createElement('button');
+                              button.id='tab-pdfeditor-native';
+                              button.className='tool-card';
+                              button.type='button';
+                              button.textContent='✏️ Edit PDF';
+                              button.addEventListener('click',function(){
+                                location.href='https://appassets.androidplatform.net/assets/pdf-editor.html';
+                              });
+                              grid.appendChild(button);
                             }
                           }
+                          document.documentElement.classList.add('android-native-shell');
                         })();
                         """.trimIndent(),
                         null
                     )
                 }
             }
-        }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(
                 webView,
@@ -340,7 +238,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContentView(webView)
-        webView.loadUrl(appUrl)
+        val bundledHtml = assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        webView.loadDataWithBaseURL(appUrl, bundledHtml, "text/html", "UTF-8", null)
     }
 
     private fun startDocumentScanner() {
@@ -393,6 +292,33 @@ class MainActivity : ComponentActivity() {
         scaled.compress(Bitmap.CompressFormat.JPEG, 86, output)
         scaled.recycle()
         return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+    }
+
+    // Render a review thumbnail from the scanner PDF if ML Kit did not return
+    // JPEG page URIs. This keeps the review/Save workflow available on all devices.
+    private fun pdfPageImageDataUrl(pdfUri: android.net.Uri, pageIndex: Int): String {
+        val descriptor = contentResolver.openFileDescriptor(pdfUri, "r")
+            ?: error("Could not open the scanned PDF for preview.")
+        descriptor.use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                if (pageIndex !in 0 until renderer.pageCount) error("Scanned PDF page is unavailable.")
+                val page = renderer.openPage(pageIndex)
+                try {
+                    val targetWidth = 1400
+                    val ratio = targetWidth.toFloat() / page.width.toFloat()
+                    val targetHeight = (page.height * ratio).toInt().coerceAtLeast(1)
+                    val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val output = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 86, output)
+                    bitmap.recycle()
+                    return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                } finally {
+                    page.close()
+                }
+            }
+        }
     }
 
     private data class SavedPdf(val name: String, val uri: String, val location: String)
