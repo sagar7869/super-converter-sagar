@@ -2127,7 +2127,7 @@ SMART SCAN EDITOR
 
         <button
             class="cancel-btn"
-            onclick="closeEditor()">
+            onclick="cancelEditor()">
 
             ✕ Cancel
 
@@ -4575,6 +4575,13 @@ function rotateImage(){
 /* =====================================================
 CLOSE EDITOR
 ===================================================== */
+
+function cancelEditor(){
+    galleryQueue=[];
+    closeEditor();
+    const status=document.getElementById("native-scan-status");
+    if(status)status.innerText="Editing cancelled. Previously kept pages are still available.";
+}
 
 function closeEditor(){
 
