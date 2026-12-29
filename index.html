@@ -7131,7 +7131,7 @@ async function organizePDF(){
    order=order.reverse();
   }else if(raw){
    const values=raw.split(',').map(x=>x.trim());
-   if(values.some(x=>!/^\\d+$/.test(x)))throw new Error('Use comma-separated page numbers, for example 3,1,2,4.');
+   if(values.some(x=>!/^\d+$/.test(x)))throw new Error('Use comma-separated page numbers, for example 3,1,2,4.');
    order=values.map(x=>Number(x)-1);
    if(order.some(x=>x<0||x>=total))throw new Error('Page numbers must be between 1 and '+total+'.');
   }else{
@@ -7140,7 +7140,7 @@ async function organizePDF(){
   if(!order.length)throw new Error('Keep at least one page.');
   const out=await PDFLib.PDFDocument.create(),pages=await out.copyPages(doc,order);
   pages.forEach(p=>out.addPage(p));
-  await savePdfDoc(out,f.name.replace(/\\.pdf$/i,'')+'-organized.pdf');
+  await savePdfDoc(out,f.name.replace(/\.pdf$/i,'')+'-organized.pdf');
   extraStatus('organize','✅ '+order.length+' page(s) organized. Repeated numbers duplicate pages; omitted numbers are removed.');
  }catch(e){extraStatus('organize','❌ '+escapeHTML(e.message||e))}
 }
