@@ -90,6 +90,13 @@ jobs:
           for (const required of ['override fun onDestroy()', 'webView.destroy()', 'removeView(webView)', 'scaled.recycle()', 'bitmap.recycle()']) {
             if (!native.includes(required)) throw new Error('Android resource-safety check is missing: ' + required);
           }
+          for (const required of ['window.__SC_OFFLINE_VENDOR_BASE', 'Tesseract.createWorker', 'workerPath,corePath,langPath,gzip:true', 'await worker.terminate()', 'opencv.js', 'pdf.worker.min.js']) {
+            if (!app.includes(required)) throw new Error('Offline-first engine wiring is missing: ' + required);
+          }
+          const vendorScript = fs.readFileSync('android/scripts/fetch-offline-assets.sh', 'utf8');
+          for (const required of ['eng.traineddata.gz', 'hin.traineddata.gz', 'opencv_js.wasm', 'tesseract-core-simd-lstm.wasm']) {
+            if (!vendorScript.includes(required)) throw new Error('Offline asset bundle is missing: ' + required);
+          }
           const editor = fs.readFileSync('pdf-editor.html', 'utf8');
           if (!editor.includes('bytes:new Uint8Array(bytes)')) throw new Error('PDF Editor image annotations must use typed arrays to avoid large JS number arrays.');
           if (!editor.includes('img.close?.()')) throw new Error('PDF Editor must release decoded image bitmaps after importing.');
