@@ -6635,7 +6635,7 @@ async function pdfToJPG(){
     const ctx=canvas.getContext("2d",{alpha:false});
     if(format==="image/jpeg"){ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);}
     await page.render({canvasContext:ctx,viewport}).promise;
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,format,format==="image/jpeg"?.92:undefined));
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,format,format==="image/jpeg" ? .92 : undefined));
     if(!blob)throw new Error("Could not export page "+i+".");
     dlBlob(blob,f.name.replace(/\.pdf$/i,"")+"-page-"+i+"."+ext);
    }finally{
