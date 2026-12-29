@@ -2725,6 +2725,7 @@ function openSmartScanCamera(){
     document.getElementById("camera-input").click();
 }
 
+window.__nativeScanPageHandlerV2=true;
 window.SuperConverterNativeResult=function(type,data){
     const status=document.getElementById("native-scan-status");
     if(type==="scanPage" && data && data.dataUrl){
