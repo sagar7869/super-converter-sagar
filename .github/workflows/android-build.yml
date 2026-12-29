@@ -67,7 +67,14 @@ jobs:
           if (fs.readFileSync('pdf-editor.html', 'utf8') !== fs.readFileSync('android/app/src/main/assets/pdf-editor.html', 'utf8')) {
             throw new Error('Bundled Android PDF editor is out of sync with web PDF editor.');
           }
-          console.log('Tool audit: ' + tabs.length + ' tool tabs have matching panels; ' + handlers.size + ' inline handlers resolve; Android editor bundle matches.');
+          const native = fs.readFileSync('android/app/src/main/java/com/sagar/superconverter/MainActivity.kt', 'utf8');
+          for (const required of ['override fun onDestroy()', 'webView.destroy()', 'removeView(webView)', 'scaled.recycle()', 'bitmap.recycle()']) {
+            if (!native.includes(required)) throw new Error('Android resource-safety check is missing: ' + required);
+          }
+          const editor = fs.readFileSync('pdf-editor.html', 'utf8');
+          if (!editor.includes('bytes:new Uint8Array(bytes)')) throw new Error('PDF Editor image annotations must use typed arrays to avoid large JS number arrays.');
+          if (!editor.includes('img.close?.()')) throw new Error('PDF Editor must release decoded image bitmaps after importing.');
+          console.log('Tool audit: ' + tabs.length + ' tool tabs have matching panels; ' + handlers.size + ' inline handlers resolve; Android editor bundle matches; native WebView/bitmap cleanup checks passed.');
           NODE
       - name: Build debug APK
         run: gradle -p android assembleDebug
