@@ -1,4 +1,4 @@
-const CACHE_NAME = 'super-converter-pro-v22-offline-20261229-1';
+const CACHE_NAME = 'super-converter-pro-v23-offline-engines-20261229-1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,7 +6,24 @@ const APP_SHELL = [
   './icon-192.png',
   './icon-512.png',
   './privacy-policy.html',
-  './terms.html'
+  './terms.html',
+  './vendor/pdf-lib.min.js',
+  './vendor/pdf.min.js',
+  './vendor/pdf.worker.min.js',
+  './vendor/docx.umd.js',
+  './vendor/pdf-encrypt.umd.js',
+  './vendor/jspdf.umd.min.js',
+  './vendor/html2canvas.min.js',
+  './vendor/mammoth.browser.min.js',
+  './vendor/xlsx.full.min.js',
+  './vendor/tesseract.min.js',
+  './vendor/opencv.js',
+  './vendor/opencv_js.wasm',
+  './vendor/tesseract/worker.min.js',
+  './vendor/tesseract/tesseract-core-simd-lstm.wasm.js',
+  './vendor/tesseract/tesseract-core-simd-lstm.wasm',
+  './vendor/tesseract/lang-data/eng.traineddata.gz',
+  './vendor/tesseract/lang-data/hin.traineddata.gz'
 ];
 
 self.addEventListener('install', event => {
