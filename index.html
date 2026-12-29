@@ -2280,6 +2280,16 @@ let activeTab="merge";
 let queue=[];
 
 let scannedPages=[];
+function clearScannedPages(){
+    try{
+        if(Array.isArray(scannedPages)){
+            scannedPages.forEach(url=>{
+                if(typeof url==="string" && url.startsWith("blob:"))URL.revokeObjectURL(url);
+            });
+            scannedPages.length=0;
+        }
+    }catch(error){console.warn("Smart Scan page cleanup failed",error);}
+}
 
 let sourceCanvas=null;
 
@@ -6597,7 +6607,7 @@ async function resetAfterOutput(){
 
  // Clear all transient conversion state used by the existing tools.
  try{queue.length=0;}catch(e){queue=[];}
- try{scannedPages.length=0;}catch(e){scannedPages=[];}
+ try{clearScannedPages();}catch(e){scannedPages=[];}
  sourceCanvas=null;
  editingIndex=-1;
  try{splitPDFFile=null;splitResults=[];}catch(e){}
@@ -7922,7 +7932,7 @@ function addTimeoutSummary(id,before,after){setTimeout(()=>summary(id,'Conversio
   const toolState={
     merge:()=>{try{queue.length=0;mergeFilesV11.length=0}catch(e){}},
     resize:()=>{try{processingQueue.length=0;resizeFilesV11.length=0}catch(e){}},
-    scan:()=>{try{scannedPages.length=0;scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null}catch(e){}},
+    scan:()=>{try{clearScannedPages();scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null}catch(e){}},
     split:()=>{try{splitPDFFile=null;splitResults=[]}catch(e){}},
     compress:clearCompressState,
     organize:()=>{try{organizeState=[]}catch(e){}}
@@ -8771,7 +8781,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     // Clear the REAL app queues/state variables.
     try{queue.length=0;}catch(e){ }
     try{processingQueue.length=0;}catch(e){ }
-    try{scannedPages.length=0;}catch(e){ }
+    try{clearScannedPages();}catch(e){ }
     try{scannedPagesBuffer.length=0;}catch(e){ }
     try{mergeFilesV11.length=0;}catch(e){ }
     try{resizeFilesV11.length=0;}catch(e){ }
@@ -8842,7 +8852,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     // Clear the actual lexical state used by this app.
     try{if(id==='merge'){queue.length=0;mergeFilesV11.length=0}}catch(e){}
     try{if(id==='resize'){processingQueue.length=0;resizeFilesV11.length=0}}catch(e){}
-    try{if(id==='scan'){scannedPages.length=0;scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null;workingImageObj=null;originalImageDataBackup=null;currentRotation=0;isFilterActive=false}}catch(e){}
+    try{if(id==='scan'){clearScannedPages();scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null;workingImageObj=null;originalImageDataBackup=null;currentRotation=0;isFilterActive=false}}catch(e){}
     try{if(id==='split'){splitPDFFile=null;splitResults=[]}}catch(e){}
     try{if(id==='compress'){compressPDFFile=null;compressedPDFBlob=null;compressedPDFName=''}}catch(e){}
     try{if(id==='organize'){organizeState=[]}}catch(e){}
