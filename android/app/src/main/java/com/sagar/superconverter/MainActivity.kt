@@ -201,14 +201,34 @@ class MainActivity : ComponentActivity() {
                                   var encoded=data.dataUrl.split(',')[1]||'';
                                   var binary=atob(encoded),bytes=new Uint8Array(binary.length);
                                   for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-                                  var pageUrl=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
-                                  if(typeof scannedPages!=='undefined')scannedPages.push(pageUrl);
-                                  if(typeof renderPages==='function')renderPages();
-                                  if(status)status.innerText='Importing scanned pages… '+(data.index||'')+'/'+(data.total||'');
-                                }catch(error){if(status)status.innerText='Could not import scan preview: '+(error.message||error);}
+                                  var jpgPanel=document.getElementById('panel-jpgpdf');
+                                  var isJpgPanel=jpgPanel&&!jpgPanel.classList.contains('hidden');
+                                  var blob=new Blob([bytes],{type:'image/jpeg'});
+                                  if(isJpgPanel&&typeof addJpgPdfCameraPhoto==='function'){
+                                    var file=new File([blob],'Scanned_Page_'+(data.index||Date.now())+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
+                                    addJpgPdfCameraPhoto([file]);
+                                    var jpgStatus=document.getElementById('jpgpdf-status');
+                                    if(jpgStatus)jpgStatus.innerText='Importing scanned photos… '+(data.index||'')+'/'+(data.total||'');
+                                  }else{
+                                    var pageUrl=URL.createObjectURL(blob);
+                                    if(typeof scannedPages!=='undefined')scannedPages.push(pageUrl);
+                                    if(typeof renderPages==='function')renderPages();
+                                    if(status)status.innerText='Importing scanned pages… '+(data.index||'')+'/'+(data.total||'');
+                                  }
+                                }catch(error){
+                                  var jpgStatus=document.getElementById('jpgpdf-status');
+                                  if(jpgStatus)jpgStatus.innerText='Could not import scan photo: '+(error.message||error);
+                                  else if(status)status.innerText='Could not import scan preview: '+(error.message||error);
+                                }
                                 return;
                               }
                               if(type==='scanCompleted'&&data){
+                                var jpgPanelDone=document.getElementById('panel-jpgpdf');
+                                var isJpgDone=data.targetPanel==='jpgpdf'||(jpgPanelDone&&!jpgPanelDone.classList.contains('hidden'));
+                                if(isJpgDone){
+                                  if(typeof extraStatus==='function')extraStatus('jpgpdf','✓ '+(data.importedPages||0)+' scanned photo(s) added. Review the image list and create the PDF.');
+                                  return;
+                                }
                                 if(typeof previous==='function')previous(type,data);
                                 if(typeof renderPages==='function')renderPages();
                                 var count=(typeof scannedPages!=='undefined')?scannedPages.length:0;
@@ -216,10 +236,14 @@ class MainActivity : ComponentActivity() {
                                 return;
                               }
                               if(type==='scanFailed'){
+                                var jpgFail=document.getElementById('panel-jpgpdf');
+                                if(jpgFail&&!jpgFail.classList.contains('hidden')){if(typeof extraStatus==='function')extraStatus('jpgpdf','❌ Scanner error: '+String(data||'Please try again.'));return;}
                                 if(status)status.innerText='Scanner error: '+String(data||'Please try again.');
                                 return;
                               }
                               if(type==='scanCancelled'){
+                                var jpgCancel=document.getElementById('panel-jpgpdf');
+                                if(jpgCancel&&!jpgCancel.classList.contains('hidden')){if(typeof extraStatus==='function')extraStatus('jpgpdf','Scan cancelled.');return;}
                                 if(status)status.innerText='Scan cancelled. You can start a new scan anytime.';
                                 return;
                               }
