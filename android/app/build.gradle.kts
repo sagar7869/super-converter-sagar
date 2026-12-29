@@ -11,8 +11,8 @@ android {
         // ML Kit Document Scanner requires API 23 or newer.
         minSdk = 23
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
