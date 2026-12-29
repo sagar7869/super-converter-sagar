@@ -7,10 +7,17 @@ mkdir -p "$VENDOR/tesseract/lang-data" "$VENDOR/licenses"
 
 fetch() {
   local url="$1" target="$2" min_bytes="$3"
+  local size
+  if [ -s "$target" ]; then
+    size="$(wc -c < "$target")"
+    if [ "$size" -ge "$min_bytes" ]; then
+      echo "Using committed offline asset $(basename "$target") ($size bytes)"
+      return
+    fi
+  fi
   echo "Fetching $(basename "$target")"
   curl --fail --location --silent --show-error --retry 3 --retry-all-errors \
     --connect-timeout 20 --max-time 300 "$url" -o "$target"
-  local size
   size="$(wc -c < "$target")"
   if [ "$size" -lt "$min_bytes" ]; then
     echo "Downloaded asset is unexpectedly small: $target ($size bytes)" >&2
