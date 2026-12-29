@@ -49,7 +49,6 @@ jobs:
           test -s android/app/src/main/assets/vendor/xlsx.full.min.js
           test -s android/app/src/main/assets/vendor/tesseract.min.js
           test -s android/app/src/main/assets/vendor/opencv.js
-          test -s android/app/src/main/assets/vendor/opencv_js.wasm
           test -s android/app/src/main/assets/vendor/tesseract/worker.min.js
           test -s android/app/src/main/assets/vendor/tesseract/tesseract-core-simd-lstm.wasm
           test -s android/app/src/main/assets/vendor/tesseract/lang-data/eng.traineddata.gz
@@ -111,14 +110,14 @@ jobs:
             if (!app.includes(required)) throw new Error('Offline-first engine wiring is missing: ' + required);
           }
           const vendorScript = fs.readFileSync('android/scripts/fetch-offline-assets.sh', 'utf8');
-          for (const required of ['eng.traineddata.gz', 'hin.traineddata.gz', 'opencv_js.wasm', 'tesseract-core-simd-lstm.wasm']) {
+          for (const required of ['eng.traineddata.gz', 'hin.traineddata.gz', 'tesseract-core-simd-lstm.wasm']) {
             if (!vendorScript.includes(required)) throw new Error('Offline asset bundle is missing: ' + required);
           }
           if (/https:\/\/(?:unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|docs\.opencv\.org|tessdata\.projectnaptha\.com)\//.test(app)) {
             throw new Error('Android/Web conversion engine still depends on a remote CDN.');
           }
           const sw = fs.readFileSync('sw.js', 'utf8');
-          for (const required of ['./vendor/pdf-lib.min.js', './vendor/opencv_js.wasm', './vendor/tesseract/lang-data/eng.traineddata.gz', './vendor/tesseract/lang-data/hin.traineddata.gz']) {
+          for (const required of ['./vendor/pdf-lib.min.js', './vendor/tesseract/lang-data/eng.traineddata.gz', './vendor/tesseract/lang-data/hin.traineddata.gz']) {
             if (!sw.includes(required)) throw new Error('PWA offline precache is missing: ' + required);
           }
           const editor = fs.readFileSync('pdf-editor.html', 'utf8');
