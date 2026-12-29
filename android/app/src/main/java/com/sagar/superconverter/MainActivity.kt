@@ -220,6 +220,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(
                 webView,
