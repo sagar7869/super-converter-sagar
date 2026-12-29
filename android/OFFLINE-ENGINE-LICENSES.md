@@ -15,6 +15,7 @@ The Android build downloads these pinned browser engines into `android/app/src/m
 | Tesseract.js | 5.0.4 | Apache-2.0 | OCR runtime |
 | Tesseract.js Core | 5.0.0 | Apache-2.0 | OCR WebAssembly engine |
 | OpenCV.js | 4.9.0 | Apache-2.0 | Smart Scan document-edge detection |
+| PDFBox Android | 2.0.27.0 | Apache-2.0 | Native PDF parsing, text extraction and low-level page content processing (integration in progress) |
 
 The bundle includes English and Hindi Tesseract language data. Google Identity/Drive authorization and hosted Office conversion remain network services because they require Google account access or a full Office rendering engine; they are not represented as offline features.
 
