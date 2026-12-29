@@ -2762,19 +2762,17 @@ window.SuperConverterNativeResult=function(type,data){
         if(status)status.innerText="✓ "+(scannedPages.length||data.pages||0)+" page(s) ready. Review thumbnails, scan more pages, then tap SAVE AS PDF. Nothing has been saved yet.";
         renderPages();
     }else if(type==="scanSaved"){
-        if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+". Download notification sent.";
+        if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+". A download notification will appear if notifications are allowed.";
         const saveBtn=document.getElementById("save-pdf-btn");
         if(saveBtn){saveBtn.disabled=false;saveBtn.innerText="💾 SAVE AS PDF";}
     }else if(type==="scanFailed"){
         if(isJpg)extraStatus("jpgpdf","❌ Scanner error: "+String(data||"Please try again."));
-        else if(status)status.innerText="Scanner error: "+String(data||"Please try again.");
+        else if(status)status.innerText="Scanner/save error: "+String(data||"Please try again.");
+        const saveBtn=document.getElementById("save-pdf-btn");
+        if(saveBtn){saveBtn.disabled=false;saveBtn.innerText="💾 SAVE AS PDF";}
     }else if(type==="scanCancelled"){
         if(isJpg)extraStatus("jpgpdf","Scan cancelled.");
         else if(status)status.innerText="Scan cancelled. You can start a new scan anytime.";
-    }else if(type==="scanSaved"){
-        if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+". Download notification sent.";
-        const saveBtn=document.getElementById("save-pdf-btn");
-        if(saveBtn){saveBtn.disabled=false;saveBtn.innerText="💾 SAVE AS PDF";}
     }
 };
 function handleScanFile(inputOrFile){
