@@ -2717,13 +2717,18 @@ SCAN INPUT
 ===================================================== */
 
 function openSmartScanCamera(){
-    // Use the native scanner inside Android; keep the browser camera as fallback.
+    // Start a native PDF session only when this session contains every current page.
+    // If earlier gallery/camera pages exist, the final PDF is rebuilt from all thumbnails.
+    window.__nativeScanPdfReady = scannedPages.length === 0;
+    window.__nativeScanSessionActive = true;
     if(window.SuperConverterNative && typeof window.SuperConverterNative.postMessage === "function"){
         const status=document.getElementById("native-scan-status");
-        if(status) status.innerText="Opening native document scanner…";
+        if(status) status.innerText="Opening native multi-page document scanner…";
         window.SuperConverterNative.postMessage("launchScanner");
         return;
     }
+    window.__nativeScanPdfReady = false;
+    window.__nativeScanSessionActive = false;
     document.getElementById("camera-input").click();
 }
 
@@ -2762,6 +2767,7 @@ window.SuperConverterNativeResult=function(type,data){
             extraStatus("jpgpdf","✓ "+(data.importedPages||0)+" scanned photo(s) added. Review the image list and create the PDF.");
             return;
         }
+        window.__nativeScanSessionActive = false;
         if(status)status.innerText="✓ "+(scannedPages.length||data.pages||0)+" page(s) ready. Review thumbnails, scan more pages, then tap SAVE AS PDF. Nothing has been saved yet.";
         renderPages();
     }else if(type==="scanSaved"){
@@ -2791,8 +2797,15 @@ async function handleGallery(inputOrFiles){
     const files=Array.from(input ? input.files : (inputOrFiles||[]));
     if(input)input.value="";
     if(!files.length)return;
-    // Process sequentially because the crop workspace uses one shared canvas.
+    // Gallery pages must be included in the final PDF with every camera page.
+    // Therefore use the shared image-to-PDF path, never the native scanner-only PDF.
+    window.__nativeScanPdfReady = false;
+    window.__nativeScanSessionActive = false;
+    const status=document.getElementById("native-scan-status");
+    if(status)status.innerText="Importing "+files.length+" gallery photo(s)…";
+    // Process sequentially because the image workspace uses one shared canvas.
     for(const file of files) await openScanner(file,true);
+    if(status)status.innerText="✓ "+scannedPages.length+" page(s) ready. Review thumbnails and tap SAVE AS PDF.";
 }
 
 
@@ -4723,7 +4736,7 @@ async function saveScannedPDF(){
 
     // Android native scans already return a high-quality multi-page PDF. Keep it
     // temporary until the user confirms the filename, then save via MediaStore.
-    if(window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==="function"){
+    if(window.__nativeScanPdfReady===true && window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==="function"){
         btn.innerText="Saving PDF…";
         const status=document.getElementById("native-scan-status");
         if(status)status.innerText="Saving "+filename+".pdf to Downloads…";
