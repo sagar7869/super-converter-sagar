@@ -6719,7 +6719,8 @@ async function pdfToWord(){
  const range=document.getElementById("pdfword-pages")?.value?.trim()||"";
  try{
   if(mode==="local"){
-   if(!window.pdfjsLib||!window.docx?.Document||!window.docx?.Packer)throw new Error("Local PDF/DOCX libraries did not load. Reload with internet access.");
+   if(!window.docx&&typeof window.__ensureDocxLoaded==="function")await window.__ensureDocxLoaded();
+   if(!window.pdfjsLib||!window.docx?.Document||!window.docx?.Packer||!window.docx?.PageBreak)throw new Error("Local PDF/DOCX libraries did not load. Check internet and reload.");
    extraStatus("pdfword","Reading PDF text locally… ⏳");
    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
    const pages=parseRequestedPages(range,pdf.numPages),children=[];let extractedLines=0;
