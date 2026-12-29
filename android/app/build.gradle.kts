@@ -59,5 +59,5 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
-    implementation("com.google.android.gms:play-services-ads:25.6.0")
+    implementation("com.google.android.gms:play-services-ads:24.9.0")
 }
