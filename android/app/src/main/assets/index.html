@@ -7969,7 +7969,7 @@ function addTimeoutSummary(id,before,after){setTimeout(()=>summary(id,'Conversio
   const toolState={
     merge:()=>{try{queue.length=0}catch(e){};try{window.__clearV11Queue?.('merge')}catch(e){}},
     resize:()=>{try{processingQueue.length=0}catch(e){};try{window.__clearV11Queue?.('resize')}catch(e){}},
-    scan:()=>{try{clearScannedPages();scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null}catch(e){}},
+    // Keep reviewed Smart Scan pages when the user visits another tool or reopens the camera.\n    // Pages are cleared only by the user's explicit reset/clear action.\n    scan:()=>{try{editingIndex=-1;sourceCanvas=null;galleryQueue=[];if(Array.isArray(scannedPagesBuffer))scannedPagesBuffer.length=0}catch(e){}},
     split:()=>{try{splitPDFFile=null;splitResults=[]}catch(e){}},
     compress:clearCompressState,
     organize:()=>{try{organizeState=[]}catch(e){}}
