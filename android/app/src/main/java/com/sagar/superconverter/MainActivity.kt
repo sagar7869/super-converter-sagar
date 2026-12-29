@@ -303,13 +303,29 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    private fun readBounded(input: InputStream, maxBytes: Int = 32 * 1024 * 1024): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > maxBytes) {
+                error("Scanner preview image is too large to decode safely; the PDF preview will be used instead.")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     // Return a memory-bounded JPEG preview to the web app so it can render page
     // thumbnails and let the user re-create/export a PDF from the scanned pages.
     private fun pageImageDataUrl(uri: android.net.Uri): String {
         // Read the provider-backed scanner URI once. Some ML Kit content providers
         // do not reliably support opening the same temporary URI twice.
         val imageBytes = try {
-            contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            contentResolver.openInputStream(uri)?.use { readBounded(it) }
                 ?: contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
                     FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
                 }
