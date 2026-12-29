@@ -199,6 +199,14 @@ class MainActivity : ComponentActivity() {
                                 if(status)status.innerText='✓ '+(data.name||'Scanned PDF')+' saved in '+(data.location||'Downloads')+' · '+count+' page preview(s) ready. You can scan again or save a PDF below.';
                                 return;
                               }
+                              if(type==='scanFailed'){
+                                if(status)status.innerText='Scanner error: '+String(data||'Please try again.');
+                                return;
+                              }
+                              if(type==='scanCancelled'){
+                                if(status)status.innerText='Scan cancelled. You can start a new scan anytime.';
+                                return;
+                              }
                               if(typeof previous==='function')previous(type,data);
                             };
                             window.__nativeScanPageHandlerV2=true;
