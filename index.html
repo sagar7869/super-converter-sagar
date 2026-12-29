@@ -2787,7 +2787,9 @@ window.SuperConverterNativeResult=function(type,data){
     }else if(type==="scanSaved"){
         if(status)status.innerText="✓ "+(data.name||"Scanned PDF")+" saved in "+(data.location||"Downloads")+". A download notification will appear if notifications are allowed.";
         const saveBtn=document.getElementById("save-pdf-btn");
-        if(saveBtn){saveBtn.disabled=false;saveBtn.innerText="💾 SAVE AS PDF";}
+        if(saveBtn){saveBtn.disabled=false;saveBtn.innerText="📄 CREATE PDF";}
+        const outputSave=document.getElementById("output-save");
+        if(outputSave){outputSave.disabled=false;outputSave.innerText="⬇️ Download Again";}
     }else if(type==="scanFailed"){
         if(isJpg)extraStatus("jpgpdf","❌ Scanner error: "+String(data||"Please try again."));
         else if(status)status.innerText="Scanner/save error: "+String(data||"Please try again.");
