@@ -94,28 +94,14 @@ class MainActivity : ComponentActivity() {
             ) { panelValue ->
                 try {
                     val activePanel = panelValue?.trim('"') ?: "scan"
-                    pendingScanPdfUri = if (activePanel == "scan") pdfUri else null
-                    val pdfPageCount = scan.pdf?.pageCount ?: 0
-                    val totalPages = maxOf(pdfPageCount, pages.size)
-                    if (totalPages <= 0) error("The scanner returned a PDF with no pages.")
+                    pendingScanPdfUri = null
+                    val totalPages = pages.size
+                    if (totalPages <= 0) error("The scanner returned no page images. Please try scanning again.")
                     for (index in 0 until totalPages) {
                         try {
-                            // Prefer the scanner's JPEG preview, but fall back to
-                            // rendering the same page from its PDF if that URI cannot be read.
-                            val preview = if (index < pages.size) {
-                                try {
-                                    pageImageDataUrl(pages[index].imageUri)
-                                } catch (previewError: Exception) {
-                                    android.util.Log.w(
-                                        "SuperConverter",
-                                        "JPEG preview failed for page ${index + 1}; rendering from PDF",
-                                        previewError
-                                    )
-                                    pdfPageImageDataUrl(pdfUri, index)
-                                }
-                            } else {
-                                pdfPageImageDataUrl(pdfUri, index)
-                            }
+                            // The scanner now returns JPEG page images only. The app
+                            // assembles the reviewed images into a PDF after capture.
+                            val preview = pageImageDataUrl(pages[index].imageUri)
                             val pagePayload = JSONObject()
                                 .put("index", index + 1)
                                 .put("total", totalPages)
@@ -290,11 +276,10 @@ class MainActivity : ComponentActivity() {
         scannerStarting = true
         val options = GmsDocumentScannerOptions.Builder()
             .setGalleryImportAllowed(true)
-            .setPageLimit(100)
-            .setResultFormats(
-                GmsDocumentScannerOptions.RESULT_FORMAT_PDF,
-                GmsDocumentScannerOptions.RESULT_FORMAT_JPEG
-            )
+            .setPageLimit(50)
+            // JPEG-only output avoids the Google Play services PDF+JPEG
+            // dual-export path; the app builds the final PDF locally from reviewed pages.
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
             .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
             .build()
 
