@@ -6518,7 +6518,7 @@ async function wordToPDF(){
  const f=selectedFile("wordpdf-input");if(!f){alert("Select a DOCX file first.");return;}
  if(!/\.docx$/i.test(f.name)){extraStatus("wordpdf","❌ Only DOCX is supported by the local browser converter. Legacy DOC needs an Office engine.");return;}
  if(!window.mammoth||!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("wordpdf","❌ DOCX/PDF libraries did not load. Check internet and reload.");return;}
- let holder=null;
+ let holder=null,renderCanvas=null,partCanvas=null;
  try{
   extraStatus("wordpdf","Reading DOCX… ⏳");
   const result=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});
@@ -6528,25 +6528,25 @@ async function wordToPDF(){
   const size=(document.getElementById("wordpdf-size")?.value||"A4").toLowerCase();
   const orientation=document.getElementById("wordpdf-orient")?.value==="l"?"landscape":"portrait";
   const renderScale=Number(document.getElementById("wordpdf-quality")?.value||1.6);
-  const canvas=await html2canvas(holder,{scale:renderScale,useCORS:true,backgroundColor:"#ffffff"});
+  renderCanvas=await html2canvas(holder,{scale:renderScale,useCORS:true,backgroundColor:"#ffffff"});
   const pdf=new jsPDF({orientation,unit:"pt",format:size,compress:true});
-  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/canvas.width,pagePx=pageH/ratio;
-  for(let y=0,pg=0;y<canvas.height;y+=pagePx,pg++){
+  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/renderCanvas.width,pagePx=pageH/ratio;
+  for(let y=0,pg=0;y<renderCanvas.height;y+=pagePx,pg++){
    extraStatus("wordpdf","Building PDF page "+(pg+1)+"…");
-   const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
-   part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+   const h=Math.min(pagePx,renderCanvas.height-y);partCanvas=document.createElement("canvas");partCanvas.width=renderCanvas.width;partCanvas.height=Math.ceil(h);
+   partCanvas.getContext("2d").drawImage(renderCanvas,0,y,renderCanvas.width,h,0,0,renderCanvas.width,h);
    if(pg)pdf.addPage(size,orientation);
-   pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+   pdf.addImage(partCanvas.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");partCanvas.width=0;partCanvas.height=0;partCanvas=null;
   }
   dlBlob(pdf.output("blob"),f.name.replace(/\.docx$/i,"")+".pdf");
   extraStatus("wordpdf","✅ DOCX converted. Output is image-based; check page layout.");
  }catch(e){extraStatus("wordpdf","❌ "+escapeHTML(e.message||e));}
- finally{if(holder?.parentNode)holder.remove();}
+ finally{if(partCanvas){partCanvas.width=0;partCanvas.height=0;}if(renderCanvas){renderCanvas.width=0;renderCanvas.height=0;}if(holder?.parentNode)holder.remove();}
 }
 async function excelToPDF(){
  const f=selectedFile("excelpdf-input");if(!f){alert("Select Excel first.");return;}
  if(!window.XLSX||!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("excelpdf","❌ Excel/PDF libraries did not load. Check internet and reload.");return;}
- let holder=null;
+ let holder=null,renderCanvas=null,partCanvas=null;
  try{
   extraStatus("excelpdf","Reading workbook… ⏳");
   const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
@@ -6564,20 +6564,20 @@ async function excelToPDF(){
    holder.querySelectorAll("table").forEach(t=>t.style.cssText="border-collapse:collapse;width:100%");
    holder.querySelectorAll("td,th").forEach(t=>t.style.cssText="border:1px solid #999;padding:4px");
    document.body.appendChild(holder);
-   const canvas=await html2canvas(holder,{scale:renderScale,backgroundColor:"#ffffff"});
-   const ratio=pageW/canvas.width,pagePx=pageH/ratio;
-   for(let y=0;y<canvas.height;y+=pagePx){
-    const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
-    part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+   renderCanvas=await html2canvas(holder,{scale:renderScale,backgroundColor:"#ffffff"});
+   const ratio=pageW/renderCanvas.width,pagePx=pageH/ratio;
+   for(let y=0;y<renderCanvas.height;y+=pagePx){
+    const h=Math.min(pagePx,renderCanvas.height-y);partCanvas=document.createElement("canvas");partCanvas.width=renderCanvas.width;partCanvas.height=Math.ceil(h);
+    partCanvas.getContext("2d").drawImage(renderCanvas,0,y,renderCanvas.width,h,0,0,renderCanvas.width,h);
     if(added++>0)pdf.addPage();
-    pdf.addImage(part.toDataURL("image/jpeg",.9),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+    pdf.addImage(partCanvas.toDataURL("image/jpeg",.9),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");partCanvas.width=0;partCanvas.height=0;partCanvas=null;
    }
-   canvas.width=1;canvas.height=1;holder.remove();holder=null;
+   renderCanvas.width=0;renderCanvas.height=0;renderCanvas=null;holder.remove();holder=null;
   }
   dlBlob(pdf.output("blob"),f.name.replace(/\.(xlsx?|XLSX?)$/i,"")+".pdf");
   extraStatus("excelpdf","✅ "+names.length+" worksheet(s) converted to "+added+" PDF page(s).");
  }catch(e){extraStatus("excelpdf","❌ "+escapeHTML(e.message||e));}
- finally{if(holder?.parentNode)holder.remove();}
+ finally{if(partCanvas){partCanvas.width=0;partCanvas.height=0;}if(renderCanvas){renderCanvas.width=0;renderCanvas.height=0;}if(holder?.parentNode)holder.remove();}
 }
 const OFFICE_TO_PDF_API = 'https://pdf-to-word-api-4zw4.onrender.com';
 
@@ -6747,7 +6747,7 @@ async function htmlToPDF(){
  const html=document.getElementById("htmlpdf-input")?.value||"";
  if(!html.trim()){alert("Paste HTML first.");return;}
  if(!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("htmlpdf","❌ HTML/PDF libraries did not load. Reload with internet access.");return;}
- let holder=null;
+ let holder=null,renderCanvas=null,partCanvas=null;
  try{
   holder=document.createElement("div");holder.innerHTML=html;
   holder.style.cssText="position:fixed;left:-100000px;top:0;width:794px;background:white;color:black;padding:40px;overflow-wrap:anywhere";
@@ -6756,20 +6756,20 @@ async function htmlToPDF(){
   const orientation=document.getElementById("htmlpdf-orient")?.value==="l"?"landscape":"portrait";
   const scale=Number(document.getElementById("htmlpdf-scale")?.value||1.5);
   extraStatus("htmlpdf","Rendering HTML… ⏳");
-  const canvas=await html2canvas(holder,{scale,useCORS:true,backgroundColor:"#ffffff"});
+  renderCanvas=await html2canvas(holder,{scale,useCORS:true,backgroundColor:"#ffffff"});
   const pdf=new jsPDF({orientation,unit:"pt",format:size,compress:true});
-  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/canvas.width,pagePx=pageH/ratio;
-  for(let y=0,pg=0;y<canvas.height;y+=pagePx,pg++){
-   const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
-   part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/renderCanvas.width,pagePx=pageH/ratio;
+  for(let y=0,pg=0;y<renderCanvas.height;y+=pagePx,pg++){
+   const h=Math.min(pagePx,renderCanvas.height-y);partCanvas=document.createElement("canvas");partCanvas.width=renderCanvas.width;partCanvas.height=Math.ceil(h);
+   partCanvas.getContext("2d").drawImage(renderCanvas,0,y,renderCanvas.width,h,0,0,renderCanvas.width,h);
    if(pg)pdf.addPage(size,orientation);
-   pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+   pdf.addImage(partCanvas.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");partCanvas.width=0;partCanvas.height=0;partCanvas=null;
   }
   dlBlob(pdf.output("blob"),"HTML.pdf");
   extraStatus("htmlpdf","✅ HTML converted using "+size.toUpperCase()+" "+orientation+". Output is image-based.");
-  canvas.width=1;canvas.height=1;
+  renderCanvas.width=0;renderCanvas.height=0;renderCanvas=null;
  }catch(e){extraStatus("htmlpdf","❌ "+escapeHTML(e.message||e));}
- finally{if(holder?.parentNode)holder.remove();}
+ finally{if(partCanvas){partCanvas.width=0;partCanvas.height=0;}if(renderCanvas){renderCanvas.width=0;renderCanvas.height=0;}if(holder?.parentNode)holder.remove();}
 }
 async function unlockPDF(){
   const f=selectedFile('unlock-input');
