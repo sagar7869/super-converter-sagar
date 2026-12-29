@@ -1,11 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101827"><title>PDF Editor - Super Converter</title>
 <script>
-(function(){
- const local=location.hostname==='appassets.androidplatform.net';
- const files=local?['./vendor/pdf.min.js','./vendor/pdf-lib.min.js']:['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
- files.forEach(src=>document.write('<script src="'+src+'"><\/script>'));
-})();
+[
+ './vendor/pdf.min.js',
+ './vendor/pdf-lib.min.js'
+].forEach(src=>document.write('<script src="'+src+'"><\/script>'));
 </script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1120;color:#f8fafc;font:14px Segoe UI,Arial,sans-serif;padding:12px;padding-bottom:24px}.wrap{max-width:1100px;margin:auto}.top{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.top h2{margin:8px 0;font-size:20px}.btn{border:1px solid #475569;background:#1e293b;color:#fff;padding:10px 12px;border-radius:9px;font-weight:700;cursor:pointer}.primary{background:#6257e8;border-color:#6257e8}.green{background:#059669;border-color:#059669}.red{background:#b91c1c;border-color:#b91c1c}.toolbar,.pagesbar{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0;padding:10px;background:#172338;border:1px solid #334155;border-radius:12px}.toolbar button.active{background:#4f46e5;border-color:#818cf8}.toolbar input,.toolbar select{background:#0b1220;color:white;border:1px solid #475569;border-radius:8px;padding:8px;max-width:140px}.status{font-size:12px;color:#a5b4fc;min-height:20px;margin:8px 2px}.stage{background:#172033;border:1px solid #334155;border-radius:12px;min-height:50vh;padding:14px;display:flex;justify-content:center;align-items:flex-start;overflow:auto}.page{position:relative;background:white;box-shadow:0 8px 30px #0008;max-width:100%}canvas{display:block;max-width:100%;height:auto}.overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none}.hint{font-size:11px;color:#94a3b8;line-height:1.5}.pagesbar{align-items:center}.pagesbar strong{margin-right:auto}.notice{background:#332b17;border:1px solid #80652b;color:#fcd98a;padding:10px;border-radius:9px;font-size:12px;line-height:1.5}
@@ -21,7 +20,7 @@
 <div class="notice">Original PDF text replacement/editing is not supported in this first editor build. PDF text is often stored as positioned drawing commands or embedded subset fonts; this editor preserves the original page and lets you cover/annotate it with new content. For a visual correction, use Whiteout to cover the old text, then add replacement text. This covers the original content visually; it does not remove the underlying PDF text data.</div>
 </main>
 <script>
-pdfjsLib.GlobalWorkerOptions.workerSrc=location.hostname==='appassets.androidplatform.net'?'./vendor/pdf.worker.min.js':'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc='./vendor/pdf.worker.min.js';
 let sourceBytes=null,pdfDoc=null,pdfJs=null,pageNo=1,scale=1,tool='select',marks=[],pageOrder=[],deleted=new Set(),rotations={},drawing=false,lastPoint=null;
 const $=id=>document.getElementById(id), status=t=>$('status').textContent=t;
 const hex=h=>({r:parseInt(h.slice(1,3),16)/255,g:parseInt(h.slice(3,5),16)/255,b:parseInt(h.slice(5,7),16)/255});
