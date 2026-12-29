@@ -7821,6 +7821,10 @@ function bytes(n){if(!Number.isFinite(n))return '';if(n<1024)return n+' B';if(n<
 function iconFor(f){const n=(f?.name||'').toLowerCase(),t=(f?.type||'').toLowerCase();if(t.startsWith('image/'))return '🖼️';if(/\.pdf$/.test(n)||t==='application/pdf')return '📕';if(/\.docx?$/.test(n))return '📝';if(/\.xlsx?$/.test(n))return '📊';if(/\.pptx?$/.test(n))return '📽️';return '📁'}
 async function thumbFor(f,el){try{if(f.type?.startsWith('image/')){const u=URL.createObjectURL(f);el.innerHTML='<img alt="preview">';const im=el.querySelector('img');im.onload=()=>URL.revokeObjectURL(u);im.src=u;return}if((f.type==='application/pdf'||/\.pdf$/i.test(f.name))&&window.pdfjsLib){const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,p=await pdf.getPage(1),v=p.getViewport({scale:.42}),c=document.createElement('canvas');c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;el.innerHTML='';el.appendChild(c);return}}catch(e){}el.textContent=iconFor(f)}
 function renderQueueV11(kind){const isMerge=kind==='merge',files=isMerge?mergeFilesV11:resizeFilesV11,box=document.getElementById(isMerge?'merge-queue':'resize-queue');if(!box)return;box.innerHTML=files.map((f,i)=>'<div class="v11-file-card"><div class="v11-thumb" id="v11-'+kind+'-thumb-'+i+'">'+iconFor(f)+'</div><div class="v11-meta"><div class="v11-name">'+escapeHTML(f.name)+'</div><div class="v11-size">'+bytes(f.size)+' • '+(f.type||'file')+'</div></div><button type="button" class="v11-remove" data-v11-remove="'+i+'" aria-label="Remove">✕</button></div>').join('');box.querySelectorAll('[data-v11-remove]').forEach(b=>b.onclick=()=>{const idx=+b.dataset.v11Remove;if(isMerge)mergeFilesV11.splice(idx,1);else resizeFilesV11.splice(idx,1);renderQueueV11(kind);updateLegacyQueue(kind)});files.forEach((f,i)=>thumbFor(f,document.getElementById('v11-'+kind+'-thumb-'+i)))}
+window.__clearV11Queue=function(kind){
+  if(kind==='merge'){mergeFilesV11=[];renderQueueV11('merge');updateLegacyQueue('merge');}
+  if(kind==='resize'){resizeFilesV11=[];renderQueueV11('resize');updateLegacyQueue('resize');}
+};
 function updateLegacyQueue(kind){const n=kind==='merge'?mergeFilesV11:resizeFilesV11,btn=document.getElementById(kind==='merge'?'merge-btn':'resize-btn');if(btn)btn.classList.toggle('hidden',!n.length)}
 window.handleQueueFiles=function(files,type){const arr=Array.from(files||[]);if(type==='pdf'){mergeFilesV11=arr;renderQueueV11('merge');updateLegacyQueue('merge')}else{resizeFilesV11=arr;renderQueueV11('resize');updateLegacyQueue('resize')}};
 async function targetPdfV11(blob,targetBytes){
@@ -8080,8 +8084,8 @@ function addTimeoutSummary(id,before,after){setTimeout(()=>summary(id,'Conversio
   // Switching tools: clear the tool being left, but NEVER reset the destination tool.
   // This prevents old V12/V23/V25 wrappers from clearing a newly selected file.
   const toolState={
-    merge:()=>{try{queue.length=0;mergeFilesV11.length=0}catch(e){}},
-    resize:()=>{try{processingQueue.length=0;resizeFilesV11.length=0}catch(e){}},
+    merge:()=>{try{queue.length=0}catch(e){};try{window.__clearV11Queue?.('merge')}catch(e){}},
+    resize:()=>{try{processingQueue.length=0}catch(e){};try{window.__clearV11Queue?.('resize')}catch(e){}},
     scan:()=>{try{clearScannedPages();scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null}catch(e){}},
     split:()=>{try{splitPDFFile=null;splitResults=[]}catch(e){}},
     compress:clearCompressState,
@@ -9000,8 +9004,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     try{if(Array.isArray(window.__conversionTimers)){window.__conversionTimers.forEach(t=>{try{clearTimeout(t);clearInterval(t)}catch(e){}});window.__conversionTimers=[]}}catch(e){}
 
     // Clear the actual lexical state used by this app.
-    try{if(id==='merge'){queue.length=0;mergeFilesV11.length=0}}catch(e){}
-    try{if(id==='resize'){processingQueue.length=0;resizeFilesV11.length=0}}catch(e){}
+    try{if(id==='merge'){queue.length=0;window.__clearV11Queue?.('merge')}}catch(e){}
+    try{if(id==='resize'){processingQueue.length=0;window.__clearV11Queue?.('resize')}}catch(e){}
     try{if(id==='scan'){clearScannedPages();scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null;workingImageObj=null;originalImageDataBackup=null;currentRotation=0;isFilterActive=false}}catch(e){}
     try{if(id==='split'){splitPDFFile=null;splitResults=[]}}catch(e){}
     try{if(id==='compress'){compressPDFFile=null;compressedPDFBlob=null;compressedPDFName=''}}catch(e){}
