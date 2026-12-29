@@ -62,26 +62,38 @@ class MainActivity : ComponentActivity() {
                 notifyWeb("scanFailed", JSONObject.quote("No PDF was returned by the scanner."))
                 return@registerForActivityResult
             }
-            val saved = savePdfToDownloads(pdfUri)
             val pages = scan.pages.orEmpty()
-            pages.forEachIndexed { index, page ->
+            // The same native scanner also powers the JPG-to-PDF camera button.
+            // Only Smart Scan should auto-save the scanner's PDF; JPG-to-PDF receives JPEGs.
+            webView.evaluateJavascript(
+                "(function(){var p=document.getElementById('panel-jpgpdf');return p&&!p.classList.contains('hidden')?'jpgpdf':'scan';})()"
+            ) { panelValue ->
                 try {
+                    val activePanel = panelValue?.trim('"') ?: "scan"
+                    val saved = if (activePanel == "jpgpdf") null else savePdfToDownloads(pdfUri)
+                    pages.forEachIndexed { index, page ->
+                        try {
+                            val pagePayload = JSONObject()
+                                .put("index", index + 1)
+                                .put("total", pages.size)
+                                .put("dataUrl", pageImageDataUrl(page.imageUri))
+                            notifyWeb("scanPage", pagePayload.toString())
+                        } catch (pageError: Exception) {
+                            android.util.Log.w("SuperConverter", "Could not return scanned page ${index + 1}", pageError)
+                        }
+                    }
                     val payload = JSONObject()
-                        .put("index", index + 1)
-                        .put("total", pages.size)
-                        .put("dataUrl", pageImageDataUrl(page.imageUri))
-                    notifyWeb("scanPage", payload.toString())
-                } catch (pageError: Exception) {
-                    android.util.Log.w("SuperConverter", "Could not return scanned page ${index + 1}", pageError)
+                        .put("name", saved?.name ?: "Scanned photos")
+                        .put("uri", saved?.uri ?: "")
+                        .put("location", saved?.location ?: "JPG to PDF image queue")
+                        .put("pages", scan.pdf?.pageCount ?: pages.size)
+                        .put("importedPages", pages.size)
+                        .put("targetPanel", activePanel)
+                    notifyWeb("scanCompleted", payload.toString())
+                } catch (error: Exception) {
+                    notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Unable to finish scan."))
                 }
             }
-            val payload = JSONObject()
-                .put("name", saved.name)
-                .put("uri", saved.uri)
-                .put("location", saved.location)
-                .put("pages", scan.pdf?.pageCount ?: pages.size)
-                .put("importedPages", pages.size)
-            notifyWeb("scanCompleted", payload.toString())
         } catch (error: Exception) {
             notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Unable to save scanned PDF."))
         }
@@ -161,22 +173,23 @@ class MainActivity : ComponentActivity() {
                           }
                           // Always open the native multi-page scanner from the camera button.
                           // This avoids WebView deciding to show a one-file picker instead.
-                          if(scan){
-                            var cameraButton=scan.querySelector('.camera-box[onclick*="camera-input"]');
-                            if(cameraButton&&!cameraButton.dataset.nativeScannerBound){
-                              cameraButton.dataset.nativeScannerBound='1';
-                              cameraButton.removeAttribute('onclick');
-                              cameraButton.addEventListener('click',function(event){
-                                event.preventDefault();
-                                if(window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==='function'){
-                                  window.SuperConverterNative.postMessage('launchScanner');
-                                }else{
-                                  var input=document.getElementById('camera-input');
-                                  if(input)input.click();
-                                }
-                              });
-                            }
+                          function bindNativeScannerButton(button,fallbackInputId){
+                            if(!button||button.dataset.nativeScannerBound)return;
+                            button.dataset.nativeScannerBound='1';
+                            button.removeAttribute('onclick');
+                            button.addEventListener('click',function(event){
+                              event.preventDefault();
+                              if(window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==='function'){
+                                window.SuperConverterNative.postMessage('launchScanner');
+                              }else{
+                                var input=document.getElementById(fallbackInputId);
+                                if(input)input.click();
+                              }
+                            });
                           }
+                          if(scan)bindNativeScannerButton(scan.querySelector('.camera-box[onclick*="camera-input"]'),'camera-input');
+                          var jpgPanel=document.getElementById('panel-jpgpdf');
+                          if(jpgPanel)bindNativeScannerButton(jpgPanel.querySelector('.jpgpdf-camera-btn'),'jpgpdf-camera-input');
                           // Older published web pages only receive the final native PDF
                           // callback. Bridge each JPEG page into the existing thumbnail/PDF flow.
                           if(!window.__nativeScanPageHandlerV2){
