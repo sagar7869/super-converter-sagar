@@ -6722,15 +6722,15 @@ async function pdfToWord(){
    if(!window.pdfjsLib||!window.docx?.Document||!window.docx?.Packer)throw new Error("Local PDF/DOCX libraries did not load. Reload with internet access.");
    extraStatus("pdfword","Reading PDF text locally… ⏳");
    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
-   const pages=parseRequestedPages(range,pdf.numPages),children=[];
+   const pages=parseRequestedPages(range,pdf.numPages),children=[];let extractedLines=0;
    for(let i=0;i<pages.length;i++){
     const pageNo=pages[i];extraStatus("pdfword","Extracting text from page "+pageNo+"/"+pdf.numPages+"…");
     const lines=await pageText(await pdf.getPage(pageNo));
     if(i)children.push(new docx.Paragraph({children:[new docx.PageBreak()]}));
     children.push(new docx.Paragraph({children:[new docx.TextRun({text:"Page "+pageNo,bold:true})]}));
-    lines.forEach(line=>children.push(new docx.Paragraph({children:[new docx.TextRun({text:line})]})));
+    lines.forEach(line=>{children.push(new docx.Paragraph({children:[new docx.TextRun({text:line})]}));extractedLines++;});
    }
-   if(!children.length)throw new Error("No pages were selected.");
+   if(!extractedLines)throw new Error("No selectable text was found. Use Hosted OCR mode for scanned/image-only PDFs.");
    const blob=await docx.Packer.toBlob(new docx.Document({sections:[{children}]}));
    if(!blob.size)throw new Error("DOCX creation returned an empty file.");
    dlBlob(blob,f.name.replace(/\.pdf$/i,"-editable-text.docx"));
