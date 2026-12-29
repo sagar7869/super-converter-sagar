@@ -97,8 +97,19 @@ class MainActivity : ComponentActivity() {
                     if (totalPages <= 0) error("The scanner returned a PDF with no pages.")
                     for (index in 0 until totalPages) {
                         try {
+                            // Prefer the scanner's JPEG preview, but fall back to
+                            // rendering the same page from its PDF if that URI cannot be read.
                             val preview = if (index < pages.size) {
-                                pageImageDataUrl(pages[index].imageUri)
+                                try {
+                                    pageImageDataUrl(pages[index].imageUri)
+                                } catch (previewError: Exception) {
+                                    android.util.Log.w(
+                                        "SuperConverter",
+                                        "JPEG preview failed for page ${index + 1}; rendering from PDF",
+                                        previewError
+                                    )
+                                    pdfPageImageDataUrl(pdfUri, index)
+                                }
                             } else {
                                 pdfPageImageDataUrl(pdfUri, index)
                             }
