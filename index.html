@@ -6475,16 +6475,20 @@ async function pdfToWord(){
  const f=selectedFile("pdfword-input");if(!f){alert("Select PDF first.");return;}
  const mode=document.getElementById("pdfword-mode")?.value||"local";
  const range=document.getElementById("pdfword-pages")?.value?.trim()||"";
+ let pdfLoadingTask=null,pdfDocument=null;
  try{
   if(mode==="local"){
    if(!window.docx&&typeof window.__ensureDocxLoaded==="function")await window.__ensureDocxLoaded();
    if(!window.pdfjsLib||!window.docx?.Document||!window.docx?.Packer||!window.docx?.PageBreak)throw new Error("Local PDF/DOCX libraries did not load. Check internet and reload.");
    extraStatus("pdfword","Reading PDF text locally… ⏳");
-   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+   pdfLoadingTask=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())});
+   pdfDocument=await pdfLoadingTask.promise;
+   const pdf=pdfDocument;
    const pages=parseRequestedPages(range,pdf.numPages),children=[];let extractedLines=0;
    for(let i=0;i<pages.length;i++){
     const pageNo=pages[i];extraStatus("pdfword","Extracting text from page "+pageNo+"/"+pdf.numPages+"…");
-    const lines=await pageText(await pdf.getPage(pageNo));
+    const page=await pdf.getPage(pageNo);let lines=[];
+    try{lines=await pageText(page)}finally{try{page.cleanup()}catch(_){}}
     if(i)children.push(new docx.Paragraph({children:[new docx.PageBreak()]}));
     children.push(new docx.Paragraph({children:[new docx.TextRun({text:"Page "+pageNo,bold:true})]}));
     lines.forEach(line=>{children.push(new docx.Paragraph({children:[new docx.TextRun({text:line})]}));extractedLines++;});
@@ -6513,6 +6517,7 @@ async function pdfToWord(){
   dlBlob(blob,name);
   extraStatus("pdfword","✅ Hosted DOCX conversion completed. Review layout and text before relying on it.");
  }catch(e){extraStatus("pdfword","❌ PDF to Word failed: "+escapeHTML(e?.message||e));}
+ finally{if(pdfDocument){try{await pdfDocument.cleanup()}catch(_){}}if(pdfLoadingTask){try{await pdfLoadingTask.destroy()}catch(_){}}}
 }
 async function wordToPDF(){
  const f=selectedFile("wordpdf-input");if(!f){alert("Select a DOCX file first.");return;}
