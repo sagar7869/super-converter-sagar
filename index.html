@@ -2316,10 +2316,10 @@ let cropMode="perspective";
 let filterMode="original";
 
 let corners=[
-    {x:.03,y:.03},
-    {x:.97,y:.03},
-    {x:.97,y:.97},
-    {x:.03,y:.97}
+    {x:.01,y:.01},
+    {x:.99,y:.01},
+    {x:.99,y:.99},
+    {x:.01,y:.99}
 ];
 
 let freeCrop={
@@ -2892,10 +2892,10 @@ RESET CROP
 function resetCrop(){
 
     corners=[
-        {x:.03,y:.03},
-        {x:.97,y:.03},
-        {x:.97,y:.97},
-        {x:.03,y:.97}
+        {x:.01,y:.01},
+        {x:.99,y:.01},
+        {x:.99,y:.99},
+        {x:.01,y:.99}
     ];
 
     freeCrop={
@@ -4282,34 +4282,68 @@ AUTO DETECT
 ===================================================== */
 
 async function autoDetect(){
- if(!sourceCanvas)return;resetCrop();const message=document.querySelector(".editor-message");
- if(!window.cv||!cv.Mat){if(message)message.innerText="Loading page detection…";try{await window.__ensureOpenCVLoaded()}catch(error){if(message)message.innerText="Auto detect unavailable. Adjust the four corners manually.";console.warn(error);drawEditor();return}}
- if(!window.cv||!cv.Mat)return;
- let src=null,gray=null,blur=null,edges=null,contours=null,hierarchy=null,best=null;
+ if(!sourceCanvas)return;
+ // Start with the entire captured sheet. A text block is not a page boundary.
+ corners=[{x:.01,y:.01},{x:.99,y:.01},{x:.99,y:.99},{x:.01,y:.99}];
+ freeCrop={left:.01,top:.01,right:.99,bottom:.99};
+ const message=document.querySelector(".editor-message");
+ if(!window.cv||!cv.Mat){
+  if(message)message.innerText="Checking full-page boundary…";
+  try{await window.__ensureOpenCVLoaded()}catch(error){
+   if(message)message.innerText="Full page retained. Adjust corners only if needed.";
+   console.warn("OpenCV unavailable; preserving complete page",error);drawEditor();return;
+  }
+ }
+ if(!window.cv||!cv.Mat){drawEditor();return}
+ let src=null,gray=null,blur=null,edges=null,contours=null,hierarchy=null,best=null,kernel=null;
  try{
-  src=cv.imread(sourceCanvas);gray=new cv.Mat();blur=new cv.Mat();edges=new cv.Mat();cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,35,110);
-  const kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(3,3));cv.morphologyEx(edges,edges,cv.MORPH_CLOSE,kernel);kernel.delete();
-  contours=new cv.MatVector();hierarchy=new cv.Mat();cv.findContours(edges,contours,hierarchy,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE);
-  const imageArea=sourceCanvas.width*sourceCanvas.height;let bestScore=0;
+  src=cv.imread(sourceCanvas);gray=new cv.Mat();blur=new cv.Mat();edges=new cv.Mat();
+  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
+  cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
+  cv.Canny(blur,edges,35,110);
+  kernel=cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(5,5));
+  cv.morphologyEx(edges,edges,cv.MORPH_CLOSE,kernel);
+  contours=new cv.MatVector();hierarchy=new cv.Mat();
+  cv.findContours(edges,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
+  const imageArea=sourceCanvas.width*sourceCanvas.height;
+  let bestScore=0;
   for(let i=0;i<contours.size();i++){
    const contour=contours.get(i);let approx=null;
    try{
-    const area=Math.abs(cv.contourArea(contour));if(area<imageArea*.12||area>imageArea*.985)continue;
-    approx=new cv.Mat();cv.approxPolyDP(contour,approx,Math.max(2,.018*cv.arcLength(contour,true)),true);
+    const area=Math.abs(cv.contourArea(contour));
+    // Reject text boxes and paragraph outlines. Only a large sheet-like
+    // quadrilateral can replace the safe full-frame crop.
+    if(area<imageArea*.42||area>imageArea*.995)continue;
+    approx=new cv.Mat();
+    cv.approxPolyDP(contour,approx,Math.max(2,.018*cv.arcLength(contour,true)),true);
     if(approx.rows!==4||!cv.isContourConvex(approx))continue;
-    const quadArea=Math.abs(cv.contourArea(approx));if(quadArea<imageArea*.12||quadArea>imageArea*.985)continue;
+    const quadArea=Math.abs(cv.contourArea(approx));
+    if(quadArea<imageArea*.42||quadArea>imageArea*.995)continue;
     const pts=[];for(let p=0;p<4;p++)pts.push({x:approx.intAt(p,0),y:approx.intAt(p,1)});
-    const q=orderPoints(pts),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),top=dist(q[0],q[1]),bottom=dist(q[3],q[2]),left=dist(q[0],q[3]),right=dist(q[1],q[2]);
-    if(Math.min(top,bottom,left,right)<Math.min(sourceCanvas.width,sourceCanvas.height)*.12)continue;
-    const aspect=Math.max((top+bottom)/(left+right),(left+right)/(top+bottom));if(!Number.isFinite(aspect)||aspect>3.2)continue;
-    const score=quadArea*(1-Math.min(.35,Math.abs(Math.log(aspect/1.414))*.08));
+    const q=orderPoints(pts),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    const top=dist(q[0],q[1]),bottom=dist(q[3],q[2]),left=dist(q[0],q[3]),right=dist(q[1],q[2]);
+    if(Math.min(top,bottom,left,right)<Math.min(sourceCanvas.width,sourceCanvas.height)*.25)continue;
+    const ratio=(top+bottom)/(left+right),aspect=Math.max(ratio,1/ratio);
+    if(!Number.isFinite(aspect)||aspect>2.8)continue;
+    const score=quadArea*(1-Math.min(.2,Math.abs(Math.log(aspect/1.414))*.04));
     if(score>bestScore){if(best)best.delete();best=approx;approx=null;bestScore=score}
    }finally{if(approx)approx.delete();contour.delete()}
   }
-  if(best){const pts=[];for(let p=0;p<4;p++)pts.push({x:best.intAt(p,0),y:best.intAt(p,1)});corners=orderPoints(pts).map(p=>({x:clamp(p.x/sourceCanvas.width,0,1),y:clamp(p.y/sourceCanvas.height,0,1)}));if(message)message.innerText="Page detected. Check the frame and adjust corners if needed."}
-  else if(message)message.innerText="No clear page boundary found. Adjust the four corners manually.";
- }catch(error){console.warn("Smart Scan auto-detect failed:",error);if(message)message.innerText="Could not detect a clear frame. Adjust corners manually."}
- finally{if(best)best.delete();[src,gray,blur,edges,contours,hierarchy].forEach(m=>{try{if(m)m.delete()}catch(_){}});drawEditor()}
+  if(best){
+   const pts=[];for(let p=0;p<4;p++)pts.push({x:best.intAt(p,0),y:best.intAt(p,1)});
+   corners=orderPoints(pts).map(p=>({x:clamp(p.x/sourceCanvas.width,0,1),y:clamp(p.y/sourceCanvas.height,0,1)}));
+   if(message)message.innerText="Full document boundary detected. Check all four corners before keeping the page.";
+  }else if(message){
+   message.innerText="No reliable paper edge found — keeping the FULL image, not cropping to text. Adjust corners only if needed.";
+  }
+ }catch(error){
+  console.warn("Smart Scan page detection failed; retaining full image:",error);
+  if(message)message.innerText="Full page retained. You can adjust the four corners manually.";
+ }finally{
+  if(best)best.delete();
+  [src,gray,blur,edges,contours,hierarchy,kernel].forEach(m=>{try{if(m)m.delete()}catch(_){}});
+  drawEditor();
+ }
 }
 function orderPoints(points){
  const sorted=points.slice().sort((a,b)=>a.y-b.y),top=sorted.slice(0,2).sort((a,b)=>a.x-b.x),bottom=sorted.slice(2,4).sort((a,b)=>a.x-b.x);
