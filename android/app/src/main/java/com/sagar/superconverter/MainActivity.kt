@@ -1,6 +1,11 @@
 package com.sagar.superconverter
 
 import android.content.ContentValues
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.provider.Settings
+import android.net.Uri
 import android.content.Intent
 import android.app.DownloadManager
 import android.graphics.Bitmap
@@ -55,6 +60,10 @@ class MainActivity : ComponentActivity() {
 
     private var scannerStarting = false
     private var pendingScanPdfUri: android.net.Uri? = null
+    private var updateDownloadId: Long = -1L
+    private var pendingUpdateUri: Uri? = null
+    private var updateInstallRequested = false
+    private var updateReceiver: BroadcastReceiver? = null
     private val scannerLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -130,6 +139,36 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updateReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (id != updateDownloadId) return
+                val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                val query = DownloadManager.Query().setFilterById(id)
+                manager.query(query)?.use { cursor ->
+                    if (!cursor.moveToFirst()) {
+                        notifyWeb("appUpdateError", JSONObject.quote("The update download could not be verified."))
+                        return
+                    }
+                    val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    val status = if (statusIndex >= 0) cursor.getInt(statusIndex) else -1
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        pendingUpdateUri = manager.getUriForDownloadedFile(id)
+                        if (pendingUpdateUri != null) notifyWeb("appUpdateDownloaded", JSONObject.quote("APK downloaded"))
+                        else notifyWeb("appUpdateError", JSONObject.quote("Downloaded APK could not be opened."))
+                    } else {
+                        val reasonIndex = cursor.getColumnIndex(DownloadManager.COLUMN_REASON)
+                        val reason = if (reasonIndex >= 0) cursor.getInt(reasonIndex) else 0
+                        notifyWeb("appUpdateError", JSONObject.quote("Download failed (code $reason). Please retry."))
+                    }
+                }
+            }
+        }
+        val updateFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, updateFilter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(updateReceiver, updateFilter)
+
         window.statusBarColor = Color.rgb(11, 17, 32)
         window.navigationBarColor = Color.rgb(11, 17, 32)
         webView = WebView(this)
@@ -246,6 +285,12 @@ class MainActivity : ComponentActivity() {
                 if (isMainFrame && (sourceOrigin.host == "sagar7869.github.io" || sourceOrigin.host == "appassets.androidplatform.net")) {
                     when {
                         message.data == "launchScanner" -> runOnUiThread { startDocumentScanner() }
+                        message.data?.startsWith("downloadAppUpdate|") == true -> {
+                            val parts = message.data.orEmpty().split("|", limit = 3)
+                            if (parts.size == 3) runOnUiThread { startAppUpdate(parts[1], parts[2]) }
+                            else notifyWeb("appUpdateError", JSONObject.quote("Invalid update download request."))
+                        }
+                        message.data == "installAppUpdate" -> runOnUiThread { installPendingAppUpdate() }
                         message.data?.startsWith("saveScannedPdf:") == true -> {
                             val requestedName = message.data.orEmpty().removePrefix("saveScannedPdf:")
                             runOnUiThread { savePendingScannedPdf(requestedName) }
@@ -268,6 +313,67 @@ class MainActivity : ComponentActivity() {
         setContentView(webView)
         val bundledHtml = assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
         webView.loadDataWithBaseURL(appUrl, bundledHtml, "text/html", "UTF-8", null)
+    }
+
+    private fun startAppUpdate(url: String, filename: String) {
+        try {
+            val parsed = Uri.parse(url)
+            if (parsed.scheme != "https" || parsed.host !in setOf("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")) {
+                error("Update URL is not an approved secure GitHub download.")
+            }
+            val safeName = filename.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "Super-Converter-update.apk" }
+            val request = DownloadManager.Request(parsed)
+                .setTitle("Super Converter update")
+                .setDescription("Downloading the app update")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, safeName)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            updateDownloadId = manager.enqueue(request)
+            pendingUpdateUri = null
+            notifyWeb("appUpdateDownloadStarted", JSONObject.quote("Download started"))
+        } catch (error: Exception) {
+            notifyWeb("appUpdateError", JSONObject.quote(error.message ?: "Could not start the update download."))
+        }
+    }
+
+    private fun installPendingAppUpdate() {
+        val uri = pendingUpdateUri
+        if (uri == null) {
+            notifyWeb("appUpdateError", JSONObject.quote("Download the update first."))
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            updateInstallRequested = true
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            } catch (error: Exception) {
+                notifyWeb("appUpdateError", JSONObject.quote("Allow app installs from this source in Android Settings, then tap Install Update again."))
+            }
+            return
+        }
+        try {
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+            updateInstallRequested = false
+        } catch (error: Exception) {
+            notifyWeb("appUpdateError", JSONObject.quote(error.message ?: "Android could not open the installer."))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (updateInstallRequested && pendingUpdateUri != null &&
+            (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())
+        ) {
+            installPendingAppUpdate()
+        }
     }
 
     private fun startDocumentScanner() {
