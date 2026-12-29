@@ -8,7 +8,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.sagar.superconverter"
-        // ML Kit Document Scanner requires API 23 or newer.
+        // ML Kit Document Scanner requires API 23 or newer; Play Store release targets Android 16 (API 36).
         minSdk = 23
         targetSdk = 36
         versionCode = 13
