@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         filePathCallback?.onReceiveValue(uris.toTypedArray())
         filePathCallback = null
     }
-    private val appUrl = "https://sagar7869.github.io/super-converter-sagar/"
+    private val appUrl = "https://appassets.androidplatform.net/assets/"
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -245,9 +245,9 @@ class MainActivity : ComponentActivity() {
             WebViewCompat.addWebMessageListener(
                 webView,
                 "SuperConverterNative",
-                setOf("https://sagar7869.github.io", "https://appassets.androidplatform.net")
+                setOf("https://appassets.androidplatform.net")
             ) { _, message, sourceOrigin, isMainFrame, _ ->
-                if (isMainFrame && sourceOrigin.host == "sagar7869.github.io") {
+                if (isMainFrame && sourceOrigin.host == "appassets.androidplatform.net") {
                     when {
                         message.data == "launchScanner" -> runOnUiThread { startDocumentScanner() }
                         message.data?.startsWith("saveScannedPdf:") == true -> {
