@@ -1501,6 +1501,20 @@ body{
 </style>
 
 <style id="v21-single-panel-heading">[id^="panel-"] > .tool-title + .tool-title{display:none!important}</style>
+<style id="smart-scan-redesign">
+.smart-scan-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 12px}
+.smart-scan-actions button{min-width:0;min-height:88px;margin:0!important;padding:12px 8px!important;border-radius:14px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;white-space:normal;line-height:1.2}
+.smart-scan-camera-btn{background:linear-gradient(135deg,#4f46e5,#2563eb)!important;border:1px solid rgba(129,140,248,.65)!important}
+.smart-scan-gallery-btn{background:linear-gradient(135deg,#172554,#164e63)!important;border:1px solid rgba(34,211,238,.38)!important}
+.smart-scan-action-icon{font-size:25px;line-height:1}
+.smart-scan-actions button>span:nth-child(2){font-size:12px;font-weight:900;letter-spacing:.35px}
+.smart-scan-actions button small{font-size:10px;font-weight:500;color:rgba(255,255,255,.78)}
+.smart-scan-status{display:block;margin:0 0 12px!important;padding:9px 11px;border:1px solid rgba(99,102,241,.24);border-radius:10px;background:rgba(30,41,59,.58);font-size:11px;line-height:1.45}
+#scanned-grid:not(:empty){margin-top:10px}
+#save-box:not(.hidden){display:block;margin-top:14px;border:1px solid rgba(16,185,129,.38);box-shadow:0 10px 28px rgba(2,6,23,.2)}
+#save-pdf-btn{width:100%;min-height:48px;font-weight:900;letter-spacing:.3px}
+@media(max-width:360px){.smart-scan-actions{grid-template-columns:1fr}.smart-scan-actions button{min-height:70px}}
+</style>
 </head>
 
 <body>
@@ -1674,41 +1688,30 @@ SMART SCAN
 
 <div id="panel-scan" class="panel hidden">
 
-    <div class="camera-box"
-         onclick="openSmartScanCamera()">
-
-        <div class="camera-icon">
-            📸
-        </div>
-
-        <div class="camera-title">
-            Scan Document
-        </div>
-
-        <div class="camera-sub">
-            Open camera and capture your document in HD
-        </div>
-
-        <input
-            id="camera-input"
-            type="file"
-            accept="image/*"
-            capture="environment"
-            hidden
-            onchange="handleScanFile(this)">
-
+    <div class="smart-scan-actions">
+        <button id="smart-scan-camera-btn" type="button" class="primary-btn smart-scan-camera-btn" onclick="openSmartScanCamera()">
+            <span class="smart-scan-action-icon">📷</span>
+            <span>SCAN WITH CAMERA</span>
+            <small>Multi-page document scanner</small>
+        </button>
+        <button id="smart-scan-gallery-btn" type="button" class="primary-btn smart-scan-gallery-btn" onclick="document.getElementById('gallery-input').click()">
+            <span class="smart-scan-action-icon">🖼️</span>
+            <span>SELECT FROM GALLERY</span>
+            <small>Choose one or more photos</small>
+        </button>
     </div>
 
-    <div id="native-scan-status" class="tool-desc" role="status" aria-live="polite" style="margin-top:8px"></div>
+    <input
+        id="camera-input"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onchange="handleScanFile(this)">
 
-    <button
-        class="primary-btn"
-        style="margin-top:8px"
-        onclick="document.getElementById('gallery-input').click()">
-
-        🖼️ Select From Gallery
-
-    </button>
+    <div id="native-scan-status" class="tool-desc smart-scan-status" role="status" aria-live="polite">
+        Scan documents or select photos. Your pages will appear here before you save the PDF.
+    </div>
 
     <input
         id="gallery-input"
