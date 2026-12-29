@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var adContainer: FrameLayout
     private var bannerAdView: AdView? = null
     private var adsSdkReady = false
+    private var bannerAdLoaded = false
     private var filePathCallback: ValueCallback<Array<android.net.Uri>>? = null
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -253,10 +254,17 @@ class MainActivity : ComponentActivity() {
                     url.startsWith("https://appassets.androidplatform.net/assets/"))
             }
 
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                if (::adContainer.isInitialized && !url.startsWith(appUrl)) {
+                    adContainer.visibility = android.view.View.GONE
+                }
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 if (url.startsWith(appUrl)) {
-                    runOnUiThread { if (::adContainer.isInitialized) adContainer.visibility = if (url.substringAfter(appUrl).isBlank()) android.view.View.VISIBLE else android.view.View.GONE }
+                    runOnUiThread { if (::adContainer.isInitialized) adContainer.visibility = if (bannerAdLoaded) android.view.View.VISIBLE else android.view.View.GONE }
                     // The APK loads the exact nextgen-platform UI bundled with this build.
                     // Only add the native PDF Editor shortcut here; Smart Scan callbacks
                     // and its review/save controls are implemented by that bundled page.
@@ -380,7 +388,10 @@ class MainActivity : ComponentActivity() {
                     adContainer.visibility = android.view.View.GONE
                 }
                 override fun onAdLoaded() {
-                    if (::adContainer.isInitialized) adContainer.visibility = android.view.View.VISIBLE
+                    bannerAdLoaded = true
+                    if (::adContainer.isInitialized && webView.url?.startsWith(appUrl) == true) {
+                        adContainer.visibility = android.view.View.VISIBLE
+                    }
                 }
             }
             bannerAdView = adView
