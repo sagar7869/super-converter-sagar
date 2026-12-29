@@ -167,7 +167,10 @@ class MainActivity : ComponentActivity() {
         }
         val updateFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, updateFilter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(updateReceiver, updateFilter)
+        else {
+            @Suppress("DEPRECATION")
+            registerReceiver(updateReceiver, updateFilter)
+        }
 
         window.statusBarColor = Color.rgb(11, 17, 32)
         window.navigationBarColor = Color.rgb(11, 17, 32)
@@ -271,6 +274,10 @@ class MainActivity : ComponentActivity() {
                           }
                         })();
                         """.trimIndent(),
+                        null
+                    )
+                    view.evaluateJavascript(
+                        "window.__SC_NATIVE_APP_VERSION={versionCode:${BuildConfig.VERSION_CODE},versionName:${JSONObject.quote(BuildConfig.VERSION_NAME)}};window.__SC_CHECK_UPDATES&&window.__SC_CHECK_UPDATES();",
                         null
                     )
                 }
