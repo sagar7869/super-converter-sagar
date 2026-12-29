@@ -80,15 +80,8 @@ class MainActivity : ComponentActivity() {
         }
         try {
             val scan = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
-            val pdfUri = scan?.pdf?.uri
-            if (pdfUri == null) {
-                notifyWeb("scanFailed", JSONObject.quote("No PDF was returned by the scanner."))
-                return@registerForActivityResult
-            }
-            val pages = scan.pages.orEmpty()
-            // The scanner's PDF is authoritative. JPEG page results normally provide
-            // the fastest previews; if those are missing, render thumbnails from the
-            // returned PDF so Next can never leave the review area empty.
+            val pages = scan?.pages.orEmpty()
+            // JPEG-only capture is converted to PDF locally after page review.
             webView.evaluateJavascript(
                 "(function(){var p=document.getElementById('panel-jpgpdf');return p&&!p.classList.contains('hidden')?'jpgpdf':'scan';})()"
             ) { panelValue ->
@@ -329,11 +322,11 @@ class MainActivity : ComponentActivity() {
         } catch (streamError: Exception) {
             try {
                 contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-                    FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
+                    FileInputStream(descriptor.fileDescriptor).use { readBounded(it) }
                 } ?: throw streamError
             } catch (descriptorError: Exception) {
                 throw IllegalStateException(
-                    "Scanner image could not be opened. The PDF preview fallback will be used.",
+                    "Scanner image could not be opened within the safe preview limit.",
                     descriptorError
                 )
             }
