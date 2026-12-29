@@ -214,6 +214,12 @@ class MainActivity : ComponentActivity() {
                             }
                           }
                           document.documentElement.classList.add('android-native-shell');
+                          if(!document.getElementById('android-stable-ui-style')){
+                            var style=document.createElement('style');
+                            style.id='android-stable-ui-style';
+                            style.textContent='html,body{background-color:#0b1120!important;transition:none!important} .tool-card,.panel,.options-panel,.extra-drop,.smart-scan-actions button,.save-box,.output-modal-box{animation:none!important;transition:box-shadow .18s ease,border-color .18s ease!important} .drop-zone:before,.extra-drop:before{animation:none!important;opacity:0!important}';
+                            document.head.appendChild(style);
+                          }
                         })();
                         """.trimIndent(),
                         null
