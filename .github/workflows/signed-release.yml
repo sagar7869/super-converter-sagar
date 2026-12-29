@@ -1,0 +1,118 @@
+name: Signed Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: Increasing Android versionCode (example: 14)
+        required: true
+        type: string
+        default: "14"
+      version_name:
+        description: Public app version (example: 1.1.3)
+        required: true
+        type: string
+        default: "1.1.3"
+      release_notes:
+        description: Changelog shown in the in-app update popup
+        required: true
+        type: string
+        default: "Added in-app update checking, update notifications, and Android installer handoff."
+
+permissions:
+  contents: write
+
+jobs:
+  signed-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "::error::Add ANDROID_KEYSTORE_BASE64 in repository Actions secrets."; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "::error::Add ANDROID_KEYSTORE_PASSWORD in repository Actions secrets."; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "::error::Add ANDROID_KEY_ALIAS in repository Actions secrets."; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "::error::Add ANDROID_KEY_PASSWORD in repository Actions secrets."; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          ref: nextgen-platform
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Decode release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/super-converter-upload.p12"
+          test -s "$RUNNER_TEMP/super-converter-upload.p12"
+
+      - name: Build signed APK and Play Store bundle
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/super-converter-upload.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew :app:assembleRelease :app:bundleRelease \
+            -PappVersionCode="${{ inputs.version_code }}" \
+            -PappVersionName="${{ inputs.version_name }}"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Super-Converter.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Super-Converter.aab"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$RUNNER_TEMP/Super-Converter.apk"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          TAG="v$VERSION_NAME"
+          APK_SIZE="$(du -h "$RUNNER_TEMP/Super-Converter.apk" | cut -f1)"
+          gh release create "$TAG" \
+            "$RUNNER_TEMP/Super-Converter.apk#Super Converter APK" \
+            "$RUNNER_TEMP/Super-Converter.aab#Play Store AAB" \
+            --title "Super Converter $VERSION_NAME" \
+            --notes "$RELEASE_NOTES" \
+            --target nextgen-platform
+          echo "APK_SIZE=$APK_SIZE" >> "$GITHUB_ENV"
+
+      - name: Publish update metadata for the app
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          jq -n \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg versionName "$VERSION_NAME" \
+            --arg releaseNotes "$RELEASE_NOTES" \
+            --arg fileSize "$APK_SIZE" \
+            --arg apkUrl "https://github.com/sagar7869/super-converter-sagar/releases/download/v$VERSION_NAME/Super-Converter.apk" \
+            '{versionCode:$versionCode,versionName:$versionName,minSupportedVersionCode:$versionCode,releaseNotes:$releaseNotes,fileSize:$fileSize,apkUrl:$apkUrl}' \
+            > app-update.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app-update.json
+          git commit -m "Publish Super Converter $VERSION_NAME update metadata"
+          git push origin HEAD:nextgen-platform
+
+      - name: Keep signed outputs as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: super-converter-signed-release
+          path: |
+            ${{ runner.temp }}/Super-Converter.apk
+            ${{ runner.temp }}/Super-Converter.aab
+          retention-days: 90
