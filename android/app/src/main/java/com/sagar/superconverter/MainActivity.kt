@@ -195,12 +195,13 @@ class MainActivity : ComponentActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val requested = request.url
+                val requestedPath = requested.path.orEmpty()
                 // Keep the GitHub Pages origin for Google Identity while serving
                 // same-origin vendor URLs from APK assets (including Web Workers/WASM).
                 if (requested.host == "sagar7869.github.io" &&
-                    requested.path.startsWith("/super-converter-sagar/vendor/")
+                    requestedPath.startsWith("/super-converter-sagar/vendor/")
                 ) {
-                    val assetPath = requested.path.substringAfter("/super-converter-sagar/")
+                    val assetPath = requestedPath.substringAfter("/super-converter-sagar/")
                     val localUrl = android.net.Uri.parse("https://appassets.androidplatform.net/assets/$assetPath")
                     return assetLoader.shouldInterceptRequest(localUrl)
                 }
