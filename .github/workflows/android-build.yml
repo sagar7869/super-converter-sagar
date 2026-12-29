@@ -41,6 +41,20 @@ jobs:
             }
             console.log(file + ': ' + checked + ' inline script(s) passed syntax check');
           }
+          const app = fs.readFileSync('index.html', 'utf8');
+          const panels = new Set([...app.matchAll(/id="panel-([^"]+)" class="panel/g)].map(m => m[1]));
+          const tabs = [...app.matchAll(/id="tab-([^"]+)"/g)].map(m => m[1]).filter(id => id !== 'pdfeditor');
+          const missingPanels = tabs.filter(id => !panels.has(id));
+          if (missingPanels.length) throw new Error('Tool tabs without panels: ' + missingPanels.join(', '));
+          const declarations = new Set([...app.matchAll(/(?:async\\s+)?function\\s+([A-Za-z_$][\\w$]*)\\s*\\(/g)].map(m => m[1]));
+          const assigned = new Set([...app.matchAll(/window\\.([A-Za-z_$][\\w$]*)\\s*=/g)].map(m => m[1]));
+          const handlers = new Set([...app.matchAll(/on(?:click|change)="([A-Za-z_$][\\w$]*)\\(/g)].map(m => m[1]));
+          const missingHandlers = [...handlers].filter(name => !declarations.has(name) && !assigned.has(name));
+          if (missingHandlers.length) throw new Error('Inline handlers without functions: ' + missingHandlers.join(', '));
+          if (fs.readFileSync('pdf-editor.html', 'utf8') !== fs.readFileSync('android/app/src/main/assets/pdf-editor.html', 'utf8')) {
+            throw new Error('Bundled Android PDF editor is out of sync with web PDF editor.');
+          }
+          console.log('Tool audit: ' + tabs.length + ' tool tabs have matching panels; ' + handlers.size + ' inline handlers resolve; Android editor bundle matches.');
           NODE
       - name: Build debug APK
         run: gradle -p android assembleDebug
