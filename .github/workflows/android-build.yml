@@ -46,6 +46,12 @@ jobs:
             console.log(file + ': ' + checked + ' inline script(s) passed syntax check');
           }
           const app = fs.readFileSync('index.html', 'utf8');
+          if (app !== fs.readFileSync('android/app/src/main/assets/index.html', 'utf8')) {
+            throw new Error('Bundled Android app UI is out of sync with nextgen-platform index.html.');
+          }
+          for (const id of ['smart-scan-camera-btn', 'smart-scan-gallery-btn', 'scanned-grid', 'save-pdf-btn']) {
+            if (!app.includes('id="' + id + '"')) throw new Error('Smart Scan UI is missing required element: ' + id);
+          }
           const panels = new Set([...app.matchAll(/id="panel-([^"]+)" class="panel/g)].map(m => m[1]));
           const tabs = [...app.matchAll(/id="tab-([^"]+)"/g)].map(m => m[1]).filter(id => id !== 'pdfeditor');
           const missingPanels = tabs.filter(id => !panels.has(id));
