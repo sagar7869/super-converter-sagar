@@ -81,7 +81,16 @@
       };
       script.onload = function(){
         if(window.cv && window.cv.Mat){ finish(); return; }
-        // Some OpenCV builds expose the runtime callback on cv rather than Module.
+        // npm OpenCV bundles may expose cv as a Promise; official builds expose
+        // an onRuntimeInitialized callback. Support both initialization styles.
+        if(window.cv && typeof window.cv.then === "function"){
+          window.cv.then(function(instance){
+            window.cv=instance;
+            if(window.cv && window.cv.Mat) finish();
+            else finish(new Error("OpenCV runtime did not expose document detection."));
+          }).catch(function(error){finish(error);});
+          return;
+        }
         if(window.cv){
           const previousCvReady = window.cv.onRuntimeInitialized;
           window.cv.onRuntimeInitialized = function(){
@@ -5544,6 +5553,7 @@ async function buildCompressedPDF(
 
         c.width=1;
         c.height=1;
+        try { page.cleanup(); } catch (_) {}
 
         await sleep(10);
 
@@ -5608,6 +5618,8 @@ async function executeCompressPDF(){
     filename=filename.replace(/\.pdf$/i,"")+".pdf";
 
     let targetBytes=null;
+    let pdfLoadingTask=null;
+    let pdfJS=null;
     if(selected==="target"){
         try{targetBytes=getCompressTargetBytes();}
         catch(error){alert(error.message);return;}
@@ -5621,7 +5633,8 @@ async function executeCompressPDF(){
     try{
         status.innerText="Loading PDF… ⏳";
         const bytes=await compressPDFFile.arrayBuffer();
-        const pdfJS=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;
+        pdfLoadingTask=pdfjsLib.getDocument({data:new Uint8Array(bytes)});
+        pdfJS=await pdfLoadingTask.promise;
         const totalPages=pdfJS.numPages;
         const originalSize=compressPDFFile.size;
         let finalBlob=null;
@@ -5733,6 +5746,9 @@ async function executeCompressPDF(){
         setCompressProgress(0);
         alert("Compression Error: "+error.message);
         btn.innerText=originalText;
+    }finally{
+        if(pdfJS){try{await pdfJS.cleanup()}catch(_){}}
+        if(pdfLoadingTask){try{await pdfLoadingTask.destroy()}catch(_){}}
     }
     btn.disabled=false;
 }
@@ -6468,16 +6484,20 @@ async function pdfToWord(){
  const f=selectedFile("pdfword-input");if(!f){alert("Select PDF first.");return;}
  const mode=document.getElementById("pdfword-mode")?.value||"local";
  const range=document.getElementById("pdfword-pages")?.value?.trim()||"";
+ let pdfLoadingTask=null,pdfDocument=null;
  try{
   if(mode==="local"){
    if(!window.docx&&typeof window.__ensureDocxLoaded==="function")await window.__ensureDocxLoaded();
    if(!window.pdfjsLib||!window.docx?.Document||!window.docx?.Packer||!window.docx?.PageBreak)throw new Error("Local PDF/DOCX libraries did not load. Check internet and reload.");
    extraStatus("pdfword","Reading PDF text locally… ⏳");
-   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+   pdfLoadingTask=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())});
+   pdfDocument=await pdfLoadingTask.promise;
+   const pdf=pdfDocument;
    const pages=parseRequestedPages(range,pdf.numPages),children=[];let extractedLines=0;
    for(let i=0;i<pages.length;i++){
     const pageNo=pages[i];extraStatus("pdfword","Extracting text from page "+pageNo+"/"+pdf.numPages+"…");
-    const lines=await pageText(await pdf.getPage(pageNo));
+    const page=await pdf.getPage(pageNo);let lines=[];
+    try{lines=await pageText(page)}finally{try{page.cleanup()}catch(_){}}
     if(i)children.push(new docx.Paragraph({children:[new docx.PageBreak()]}));
     children.push(new docx.Paragraph({children:[new docx.TextRun({text:"Page "+pageNo,bold:true})]}));
     lines.forEach(line=>{children.push(new docx.Paragraph({children:[new docx.TextRun({text:line})]}));extractedLines++;});
@@ -6506,12 +6526,13 @@ async function pdfToWord(){
   dlBlob(blob,name);
   extraStatus("pdfword","✅ Hosted DOCX conversion completed. Review layout and text before relying on it.");
  }catch(e){extraStatus("pdfword","❌ PDF to Word failed: "+escapeHTML(e?.message||e));}
+ finally{if(pdfDocument){try{await pdfDocument.cleanup()}catch(_){}}if(pdfLoadingTask){try{await pdfLoadingTask.destroy()}catch(_){}}}
 }
 async function wordToPDF(){
  const f=selectedFile("wordpdf-input");if(!f){alert("Select a DOCX file first.");return;}
  if(!/\.docx$/i.test(f.name)){extraStatus("wordpdf","❌ Only DOCX is supported by the local browser converter. Legacy DOC needs an Office engine.");return;}
  if(!window.mammoth||!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("wordpdf","❌ DOCX/PDF libraries did not load. Check internet and reload.");return;}
- let holder=null;
+ let holder=null,renderCanvas=null,partCanvas=null;
  try{
   extraStatus("wordpdf","Reading DOCX… ⏳");
   const result=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});
@@ -6521,25 +6542,25 @@ async function wordToPDF(){
   const size=(document.getElementById("wordpdf-size")?.value||"A4").toLowerCase();
   const orientation=document.getElementById("wordpdf-orient")?.value==="l"?"landscape":"portrait";
   const renderScale=Number(document.getElementById("wordpdf-quality")?.value||1.6);
-  const canvas=await html2canvas(holder,{scale:renderScale,useCORS:true,backgroundColor:"#ffffff"});
+  renderCanvas=await html2canvas(holder,{scale:renderScale,useCORS:true,backgroundColor:"#ffffff"});
   const pdf=new jsPDF({orientation,unit:"pt",format:size,compress:true});
-  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/canvas.width,pagePx=pageH/ratio;
-  for(let y=0,pg=0;y<canvas.height;y+=pagePx,pg++){
+  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/renderCanvas.width,pagePx=pageH/ratio;
+  for(let y=0,pg=0;y<renderCanvas.height;y+=pagePx,pg++){
    extraStatus("wordpdf","Building PDF page "+(pg+1)+"…");
-   const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
-   part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+   const h=Math.min(pagePx,renderCanvas.height-y);partCanvas=document.createElement("canvas");partCanvas.width=renderCanvas.width;partCanvas.height=Math.ceil(h);
+   partCanvas.getContext("2d").drawImage(renderCanvas,0,y,renderCanvas.width,h,0,0,renderCanvas.width,h);
    if(pg)pdf.addPage(size,orientation);
-   pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+   pdf.addImage(partCanvas.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");partCanvas.width=0;partCanvas.height=0;partCanvas=null;
   }
   dlBlob(pdf.output("blob"),f.name.replace(/\.docx$/i,"")+".pdf");
   extraStatus("wordpdf","✅ DOCX converted. Output is image-based; check page layout.");
  }catch(e){extraStatus("wordpdf","❌ "+escapeHTML(e.message||e));}
- finally{if(holder?.parentNode)holder.remove();}
+ finally{if(partCanvas){partCanvas.width=0;partCanvas.height=0;}if(renderCanvas){renderCanvas.width=0;renderCanvas.height=0;}if(holder?.parentNode)holder.remove();}
 }
 async function excelToPDF(){
  const f=selectedFile("excelpdf-input");if(!f){alert("Select Excel first.");return;}
  if(!window.XLSX||!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("excelpdf","❌ Excel/PDF libraries did not load. Check internet and reload.");return;}
- let holder=null;
+ let holder=null,renderCanvas=null,partCanvas=null;
  try{
   extraStatus("excelpdf","Reading workbook… ⏳");
   const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
@@ -6557,20 +6578,20 @@ async function excelToPDF(){
    holder.querySelectorAll("table").forEach(t=>t.style.cssText="border-collapse:collapse;width:100%");
    holder.querySelectorAll("td,th").forEach(t=>t.style.cssText="border:1px solid #999;padding:4px");
    document.body.appendChild(holder);
-   const canvas=await html2canvas(holder,{scale:renderScale,backgroundColor:"#ffffff"});
-   const ratio=pageW/canvas.width,pagePx=pageH/ratio;
-   for(let y=0;y<canvas.height;y+=pagePx){
-    const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
-    part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+   renderCanvas=await html2canvas(holder,{scale:renderScale,backgroundColor:"#ffffff"});
+   const ratio=pageW/renderCanvas.width,pagePx=pageH/ratio;
+   for(let y=0;y<renderCanvas.height;y+=pagePx){
+    const h=Math.min(pagePx,renderCanvas.height-y);partCanvas=document.createElement("canvas");partCanvas.width=renderCanvas.width;partCanvas.height=Math.ceil(h);
+    partCanvas.getContext("2d").drawImage(renderCanvas,0,y,renderCanvas.width,h,0,0,renderCanvas.width,h);
     if(added++>0)pdf.addPage();
-    pdf.addImage(part.toDataURL("image/jpeg",.9),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+    pdf.addImage(partCanvas.toDataURL("image/jpeg",.9),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");partCanvas.width=0;partCanvas.height=0;partCanvas=null;
    }
-   canvas.width=1;canvas.height=1;holder.remove();holder=null;
+   renderCanvas.width=0;renderCanvas.height=0;renderCanvas=null;holder.remove();holder=null;
   }
   dlBlob(pdf.output("blob"),f.name.replace(/\.(xlsx?|XLSX?)$/i,"")+".pdf");
   extraStatus("excelpdf","✅ "+names.length+" worksheet(s) converted to "+added+" PDF page(s).");
  }catch(e){extraStatus("excelpdf","❌ "+escapeHTML(e.message||e));}
- finally{if(holder?.parentNode)holder.remove();}
+ finally{if(partCanvas){partCanvas.width=0;partCanvas.height=0;}if(renderCanvas){renderCanvas.width=0;renderCanvas.height=0;}if(holder?.parentNode)holder.remove();}
 }
 const OFFICE_TO_PDF_API = 'https://pdf-to-word-api-4zw4.onrender.com';
 
@@ -6608,25 +6629,41 @@ function parseRequestedPages(spec,total){
 
 async function pdfToJPG(){
  const f=selectedFile("pdfjpg-input");if(!f){alert("Select PDF first.");return;}
+ let loadingTask=null,pdf=null;
  try{
-  if(!window.pdfjsLib)throw new Error("PDF rendering library did not load. Reload with internet access.");
-  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+  if(!window.pdfjsLib)throw new Error("PDF rendering library is unavailable. Reopen the app and try again.");
+  loadingTask=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())});
+  pdf=await loadingTask.promise;
   const pages=parseRequestedPages(document.getElementById("pdfjpg-pages")?.value,pdf.numPages);
-  const scale=Number(document.getElementById("pdfjpg-quality")?.value||1.5);
+  const requestedScale=Number(document.getElementById("pdfjpg-quality")?.value||1.5);
   const format=document.getElementById("pdfjpg-format")?.value==="png"?"image/png":"image/jpeg";
   const ext=format==="image/png"?"png":"jpg";
   for(let k=0;k<pages.length;k++){
    const i=pages[k];extraStatus("pdfjpg","Rendering page "+i+"/"+pdf.numPages+" ("+(k+1)+"/"+pages.length+")…");
-   const p=await pdf.getPage(i),v=p.getViewport({scale});
-   const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
-   const ctx=c.getContext("2d",{alpha:false});if(format==="image/jpeg"){ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);}
-   await p.render({canvasContext:ctx,viewport:v}).promise;
-   const blob=await new Promise(resolve=>c.toBlob(resolve,format,format==="image/jpeg" ? .92 : undefined));
-   if(!blob)throw new Error("Could not export page "+i+".");
-   dlBlob(blob,f.name.replace(/\.pdf$/i,"")+"-page-"+i+"."+ext);c.width=1;c.height=1;
+   const page=await pdf.getPage(i);let canvas=null;
+   try{
+    const base=page.getViewport({scale:1});
+    const safeScale=Math.min(requestedScale,Math.sqrt(16000000/(base.width*base.height)));
+    const viewport=page.getViewport({scale:Math.max(.25,safeScale)});
+    canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    const ctx=canvas.getContext("2d",{alpha:false});
+    if(format==="image/jpeg"){ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);}
+    await page.render({canvasContext:ctx,viewport}).promise;
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,format,format==="image/jpeg" ? .92 : undefined));
+    if(!blob)throw new Error("Could not export page "+i+".");
+    dlBlob(blob,f.name.replace(/\.pdf$/i,"")+"-page-"+i+"."+ext);
+   }finally{
+    if(canvas){canvas.width=0;canvas.height=0;canvas.remove();}
+    try{page.cleanup()}catch(_){}
+   }
   }
   extraStatus("pdfjpg","✅ "+pages.length+" page(s) converted to "+ext.toUpperCase()+".");
- }catch(e){extraStatus("pdfjpg","❌ "+escapeHTML(e.message||e));}
+ }catch(e){
+  extraStatus("pdfjpg","❌ "+escapeHTML(e?.message||String(e)));
+ }finally{
+  if(pdf){try{await pdf.cleanup()}catch(_){}}
+  if(loadingTask){try{await loadingTask.destroy()}catch(_){}}
+ }
 }
 function addJpgPdfCameraPhoto(fileList){
  const incoming=Array.from(fileList||[]).filter(f=>f&&f.type&&f.type.startsWith("image/"));
@@ -6724,7 +6761,7 @@ async function htmlToPDF(){
  const html=document.getElementById("htmlpdf-input")?.value||"";
  if(!html.trim()){alert("Paste HTML first.");return;}
  if(!window.html2canvas||!window.jspdf?.jsPDF){extraStatus("htmlpdf","❌ HTML/PDF libraries did not load. Reload with internet access.");return;}
- let holder=null;
+ let holder=null,renderCanvas=null,partCanvas=null;
  try{
   holder=document.createElement("div");holder.innerHTML=html;
   holder.style.cssText="position:fixed;left:-100000px;top:0;width:794px;background:white;color:black;padding:40px;overflow-wrap:anywhere";
@@ -6733,20 +6770,20 @@ async function htmlToPDF(){
   const orientation=document.getElementById("htmlpdf-orient")?.value==="l"?"landscape":"portrait";
   const scale=Number(document.getElementById("htmlpdf-scale")?.value||1.5);
   extraStatus("htmlpdf","Rendering HTML… ⏳");
-  const canvas=await html2canvas(holder,{scale,useCORS:true,backgroundColor:"#ffffff"});
+  renderCanvas=await html2canvas(holder,{scale,useCORS:true,backgroundColor:"#ffffff"});
   const pdf=new jsPDF({orientation,unit:"pt",format:size,compress:true});
-  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/canvas.width,pagePx=pageH/ratio;
-  for(let y=0,pg=0;y<canvas.height;y+=pagePx,pg++){
-   const h=Math.min(pagePx,canvas.height-y),part=document.createElement("canvas");part.width=canvas.width;part.height=Math.ceil(h);
-   part.getContext("2d").drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
+  const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),ratio=pageW/renderCanvas.width,pagePx=pageH/ratio;
+  for(let y=0,pg=0;y<renderCanvas.height;y+=pagePx,pg++){
+   const h=Math.min(pagePx,renderCanvas.height-y);partCanvas=document.createElement("canvas");partCanvas.width=renderCanvas.width;partCanvas.height=Math.ceil(h);
+   partCanvas.getContext("2d").drawImage(renderCanvas,0,y,renderCanvas.width,h,0,0,renderCanvas.width,h);
    if(pg)pdf.addPage(size,orientation);
-   pdf.addImage(part.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");part.width=1;part.height=1;
+   pdf.addImage(partCanvas.toDataURL("image/jpeg",.92),"JPEG",0,0,pageW,h*ratio,undefined,"FAST");partCanvas.width=0;partCanvas.height=0;partCanvas=null;
   }
   dlBlob(pdf.output("blob"),"HTML.pdf");
   extraStatus("htmlpdf","✅ HTML converted using "+size.toUpperCase()+" "+orientation+". Output is image-based.");
-  canvas.width=1;canvas.height=1;
+  renderCanvas.width=0;renderCanvas.height=0;renderCanvas=null;
  }catch(e){extraStatus("htmlpdf","❌ "+escapeHTML(e.message||e));}
- finally{if(holder?.parentNode)holder.remove();}
+ finally{if(partCanvas){partCanvas.width=0;partCanvas.height=0;}if(renderCanvas){renderCanvas.width=0;renderCanvas.height=0;}if(holder?.parentNode)holder.remove();}
 }
 async function unlockPDF(){
   const f=selectedFile('unlock-input');
@@ -6754,63 +6791,52 @@ async function unlockPDF(){
   if(!f){alert('Select PDF first.');return}
   if(!pw){alert('Enter the current PDF password.');return}
   if(!window.pdfjsLib||!window.jspdf?.jsPDF){
-    extraStatus('unlock','❌ PDF engine did not load. Please reload the page with internet access.');
+    extraStatus('unlock','❌ PDF engine is unavailable. Reopen the app and try again.');
     return;
   }
+  let loadingTask=null,pdf=null;
   try{
     extraStatus('unlock','Opening encrypted PDF with the password... ⏳');
     const bytes=new Uint8Array(await f.arrayBuffer());
-    let passwordUsed=false;
-    const loadingTask=pdfjsLib.getDocument({
-      data:bytes,
-      password:pw,
-      isEvalSupported:true,
-      useWorkerFetch:true
-    });
-    const pdf=await loadingTask.promise;
+    loadingTask=pdfjsLib.getDocument({data:bytes,password:pw,isEvalSupported:true,useWorkerFetch:true});
+    pdf=await loadingTask.promise;
     const {jsPDF}=window.jspdf;
     let outPdf=null;
-
     for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
       extraStatus('unlock',`Decrypting page ${pageNo}/${pdf.numPages}... ⏳`);
-      const page=await pdf.getPage(pageNo);
-      const base=page.getViewport({scale:1});
-      const scale=Math.min(2,Math.max(1.35,1800/Math.max(base.width,base.height)));
-      const viewport=page.getViewport({scale});
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.ceil(viewport.width);
-      canvas.height=Math.ceil(viewport.height);
-      const ctx=canvas.getContext('2d',{alpha:false});
-      ctx.fillStyle='#ffffff';
-      ctx.fillRect(0,0,canvas.width,canvas.height);
-      await page.render({canvasContext:ctx,viewport}).promise;
-
-      const pageW=base.width;
-      const pageH=base.height;
-      const orientation=pageW>pageH?'landscape':'portrait';
-      if(!outPdf){
-        outPdf=new jsPDF({orientation,unit:'pt',format:[pageW,pageH],compress:true});
-      }else{
-        outPdf.addPage([pageW,pageH],orientation);
+      const page=await pdf.getPage(pageNo);let canvas=null;
+      try{
+        const base=page.getViewport({scale:1});
+        const safeScale=Math.min(2,Math.max(1.35,1800/Math.max(base.width,base.height)),Math.sqrt(16000000/(base.width*base.height)));
+        const viewport=page.getViewport({scale:Math.max(.25,safeScale)});
+        canvas=document.createElement('canvas');
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        const ctx=canvas.getContext('2d',{alpha:false});
+        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+        await page.render({canvasContext:ctx,viewport}).promise;
+        const pageW=base.width,pageH=base.height,orientation=pageW>pageH?'landscape':'portrait';
+        if(!outPdf)outPdf=new jsPDF({orientation,unit:'pt',format:[pageW,pageH],compress:true});
+        else outPdf.addPage([pageW,pageH],orientation);
+        outPdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,pageW,pageH,undefined,'FAST');
+      }finally{
+        if(canvas){canvas.width=0;canvas.height=0;canvas.remove()}
+        try{page.cleanup()}catch(_){}
       }
-      outPdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,pageW,pageH,undefined,'FAST');
-      canvas.width=1; canvas.height=1;
     }
-
     if(!outPdf)throw new Error('No pages found in this PDF.');
     dlBlob(outPdf.output('blob'),f.name.replace(/\.pdf$/i,'')+'-unlocked.pdf');
-
-    const pwEl=document.getElementById('unlock-password');
-    if(pwEl)pwEl.value='';
+    const pwEl=document.getElementById('unlock-password');if(pwEl)pwEl.value='';
     extraStatus('unlock','✅ Password removed. Downloaded PDF no longer asks for the old password.');
   }catch(e){
-    const msg=String(e?.message||e);
-    const lower=msg.toLowerCase();
+    const msg=String(e?.message||e),lower=msg.toLowerCase();
     if(lower.includes('password')||lower.includes('incorrect')||lower.includes('passwordexception')){
       extraStatus('unlock','❌ Incorrect PDF password. Please enter the correct password and try again.');
     }else{
       extraStatus('unlock','❌ '+escapeHTML(msg));
     }
+  }finally{
+    if(pdf){try{await pdf.cleanup()}catch(_){}}
+    if(loadingTask){try{await loadingTask.destroy()}catch(_){}}
   }
 }
 async function protectPDF(){
@@ -6823,14 +6849,30 @@ async function protectPDF(){
  }catch(e){extraStatus('protect','❌ '+escapeHTML(e.message||e)+' — If AES-256 fails on a non-HTTPS page, serve this HTML from HTTPS/localhost.')}
 }
 let organizeState=[];
+let organizePdfLoadingTask=null,organizePdfDocument=null;
+async function clearOrganizePdf(){
+ if(organizePdfDocument){try{await organizePdfDocument.cleanup()}catch(_){}}
+ if(organizePdfLoadingTask){try{await organizePdfLoadingTask.destroy()}catch(_){}}
+ organizePdfDocument=null;organizePdfLoadingTask=null;
+}
+window.__clearOrganizePdf=clearOrganizePdf;
 async function initOrganizePreview(){
  const f=selectedFile('organize-input'), box=document.getElementById('organize-preview'); if(!f||!box)return;
- try{const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;organizeState=Array.from({length:pdf.numPages},(_,i)=>i+1);document.getElementById('organize-order').value=organizeState.join(',');await renderOrganizePreview(pdf)}catch(e){box.innerHTML='<div class="extra-help">❌ '+escapeHTML(e.message)+'</div>'}
+ try{
+  await clearOrganizePdf();
+  organizePdfLoadingTask=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())});
+  organizePdfDocument=await organizePdfLoadingTask.promise;
+  organizeState=Array.from({length:organizePdfDocument.numPages},(_,i)=>i+1);
+  document.getElementById('organize-order').value=organizeState.join(',');
+  await renderOrganizePreview(organizePdfDocument);
+ }catch(e){box.innerHTML='<div class="extra-help">❌ '+escapeHTML(e.message)+'</div>'}
 }
 async function renderOrganizePreview(pdf){
  const box=document.getElementById('organize-preview');if(!box)return;box.innerHTML='';
  for(let i=0;i<organizeState.length;i++){const pageNo=organizeState[i],card=document.createElement('div');card.className='org-card';card.innerHTML=`<canvas></canvas><div class="org-head"><b>Page ${pageNo}</b><span>${i+1}/${organizeState.length}</span></div><div class="org-actions"><button type="button" data-up>↑</button><button type="button" data-down>↓</button><button type="button" data-del>✕</button></div>`;box.appendChild(card);
-  const p=await pdf.getPage(pageNo),v=p.getViewport({scale:.35}),c=card.querySelector('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
+  const p=await pdf.getPage(pageNo),v=p.getViewport({scale:.35}),c=card.querySelector('canvas');
+  try{c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;}
+  finally{try{p.cleanup()}catch(_){}}
   card.querySelector('[data-up]').onclick=()=>{if(i>0){[organizeState[i-1],organizeState[i]]=[organizeState[i],organizeState[i-1]];syncOrganizeOrder();renderOrganizePreview(pdf)}};
   card.querySelector('[data-down]').onclick=()=>{if(i<organizeState.length-1){[organizeState[i+1],organizeState[i]]=[organizeState[i],organizeState[i+1]];syncOrganizeOrder();renderOrganizePreview(pdf)}};
   card.querySelector('[data-del]').onclick=()=>{organizeState.splice(i,1);syncOrganizeOrder();renderOrganizePreview(pdf)};
@@ -8824,7 +8866,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     try{if(id==='scan'){clearScannedPages();scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null;workingImageObj=null;originalImageDataBackup=null;currentRotation=0;isFilterActive=false}}catch(e){}
     try{if(id==='split'){splitPDFFile=null;splitResults=[]}}catch(e){}
     try{if(id==='compress'){compressPDFFile=null;compressedPDFBlob=null;compressedPDFName=''}}catch(e){}
-    try{if(id==='organize'){organizeState=[]}}catch(e){}
+    try{if(id==='organize'){organizeState=[];window.__clearOrganizePdf?.()}}catch(e){}
 
     // Clear generated UI but keep the permanent upload/drop zone.
     p.querySelectorAll('[id$="-file-card"],#merge-queue,#resize-queue,#file-preview-list,#selected-files,#pdf-preview-list,#compress-preview-list,#split-result-list,#organize-preview,#scanned-grid,.v4-summary,.v11-summary,.v11-final-summary,.v11-output-progress,.v4-progress-wrap,[id$="-progress"]').forEach(el=>{try{el.innerHTML='';el.classList.add('hidden')}catch(e){}});
