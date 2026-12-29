@@ -41,9 +41,20 @@ import java.io.FileOutputStream
 import java.io.FileInputStream
 import java.io.InputStream
 import android.view.ViewGroup
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.FrameLayout
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.MobileAds
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private lateinit var appRoot: LinearLayout
+    private lateinit var adContainer: FrameLayout
+    private var bannerAdView: AdView? = null
+    private var adsSdkReady = false
     private var filePathCallback: ValueCallback<Array<android.net.Uri>>? = null
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -245,6 +256,7 @@ class MainActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 if (url.startsWith(appUrl)) {
+                    runOnUiThread { if (::adContainer.isInitialized) adContainer.visibility = if (url.substringAfter(appUrl).isBlank()) android.view.View.VISIBLE else android.view.View.GONE }
                     // The APK loads the exact nextgen-platform UI bundled with this build.
                     // Only add the native PDF Editor shortcut here; Smart Scan callbacks
                     // and its review/save controls are implemented by that bundled page.
@@ -325,9 +337,64 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        setContentView(webView)
+        appRoot = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        webView.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        adContainer = FrameLayout(this).apply {
+            visibility = android.view.View.GONE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setBackgroundColor(Color.rgb(11, 17, 32))
+            minimumHeight = (50 * resources.displayMetrics.density).toInt()
+        }
+        appRoot.addView(webView)
+        appRoot.addView(adContainer)
+        setContentView(appRoot)
+        Thread {
+            try {
+                MobileAds.initialize(this) {
+                    runOnUiThread {
+                        adsSdkReady = true
+                        loadHomeBannerAd()
+                    }
+                }
+            } catch (error: Exception) {
+                android.util.Log.w("SuperConverterAds", "Mobile Ads SDK initialization failed", error)
+            }
+        }.start()
         val bundledHtml = assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
         webView.loadDataWithBaseURL(appUrl, bundledHtml, "text/html", "UTF-8", null)
+    }
+
+    private fun loadHomeBannerAd() {
+        if (!adsSdkReady || !::adContainer.isInitialized || bannerAdView != null || isFinishing) return
+        try {
+            val adView = AdView(this)
+            adView.adUnitId = BuildConfig.ADMOB_BANNER_UNIT_ID
+            val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            adView.setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, widthDp))
+            adView.adListener = object : com.google.android.gms.ads.AdListener() {
+                override fun onAdFailedToLoad(error: com.google.android.gms.ads.LoadAdError) {
+                    android.util.Log.w("SuperConverterAds", "Banner failed to load: ${error.code} ${error.message}")
+                    adContainer.visibility = android.view.View.GONE
+                }
+                override fun onAdLoaded() {
+                    if (::adContainer.isInitialized) adContainer.visibility = android.view.View.VISIBLE
+                }
+            }
+            bannerAdView = adView
+            adContainer.removeAllViews()
+            adContainer.addView(adView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ))
+            adView.loadAd(AdRequest.Builder().build())
+        } catch (error: Exception) {
+            android.util.Log.w("SuperConverterAds", "Could not create banner ad", error)
+            adContainer.visibility = android.view.View.GONE
+        }
     }
 
     private fun startAppUpdate(url: String, filename: String) {
@@ -717,6 +784,8 @@ class MainActivity : ComponentActivity() {
         scannerStarting = false
         try { updateReceiver?.let { unregisterReceiver(it) } } catch (_: Exception) { }
         updateReceiver = null
+        bannerAdView?.destroy()
+        bannerAdView = null
         if (::webView.isInitialized) {
             try {
                 webView.stopLoading()
