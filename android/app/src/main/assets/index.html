@@ -2844,8 +2844,12 @@ async function openScanner(file,addDirectly=false){
         resetCrop();
 
         if(addDirectly){
-            corners=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
-            scannedPages.push(sourceCanvas.toDataURL("image/jpeg",.96));
+            // Gallery photos must pass through the same document edge detection,
+            // perspective crop and enhancement pipeline as a scanned page.
+            filterMode="auto";
+            await autoDetect();
+            const finalCanvas=createFinalCrop();
+            scannedPages.push(finalCanvas.toDataURL("image/jpeg",.97));
             sourceCanvas=null;
             renderPages();
             return;
