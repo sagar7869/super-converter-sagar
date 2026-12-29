@@ -2097,7 +2097,7 @@ NEW - COMPRESS PDF
 ADDITIONAL CONVERTERS & PDF TOOLS
 ===================================================== -->
 
-<div id="panel-pdfword" class="panel hidden"><div class="tool-title">📝 PDF to Word</div><p class="tool-desc">Convert a PDF into an editable DOCX using the hosted conversion engine.</p><input id="pdfword-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="pdfword-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="pdfword-file-card"></div><div class="extra-options"><label>Conversion<select id="pdfword-mode"><option value="high-fidelity" selected>High Fidelity — preserve layout</option><option value="ocr">OCR — scanned PDF</option></select></label><label>OCR language<select id="pdfword-ocr-lang"><option value="eng">English</option><option value="hin">Hindi</option><option value="eng+hin">English + Hindi</option></select></label><label>Page range<input id="pdfword-pages" class="tool-input" placeholder="All pages (e.g. 1-5)"></label></div><div class="extra-help">This tool uploads your PDF to a hosted conversion server (25 MB limit). Do not upload confidential documents unless you are comfortable with that processing. Layout reconstruction is best-effort; scanned pages and complex tables may need manual correction.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="pdfToWord()">📝 CONVERT TO WORD</button><button class="primary-btn" onclick="clearExtraFile('pdfword-input')">🗑️ Clear</button></div><div id="pdfword-status" class="compress-status"></div></div>
+<div id="panel-pdfword" class="panel hidden"><div class="tool-title">📝 PDF to Word</div><p class="tool-desc">Convert a PDF into an editable DOCX using the hosted conversion engine.</p><input id="pdfword-input" type="file" accept="application/pdf" hidden><div class="extra-drop" data-pick="pdfword-input">📂 <b>Select PDF</b><br><small>or drag & drop here</small></div><div id="pdfword-file-card"></div><div class="extra-options"><label>Conversion<select id="pdfword-mode"><option value="local">Local editable text — private</option><option value="high-fidelity" selected>Hosted layout reconstruction</option><option value="ocr">Hosted OCR — scanned PDF</option></select></label><label>OCR language<select id="pdfword-ocr-lang"><option value="eng">English</option><option value="hin">Hindi</option><option value="eng+hin">English + Hindi</option></select></label><label>Page range<input id="pdfword-pages" class="tool-input" placeholder="All pages (e.g. 1-5)"></label></div><div class="extra-help">Local editable text keeps the PDF on this device but does not preserve layout or images. Hosted layout/OCR modes upload the PDF to a conversion server (25 MB limit); use them only if you accept server processing. Complex tables and scanned text may need correction.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="pdfToWord()">📝 CONVERT TO WORD</button><button class="primary-btn" onclick="clearExtraFile('pdfword-input')">🗑️ Clear</button></div><div id="pdfword-status" class="compress-status"></div></div>
 <div id="panel-wordpdf" class="panel hidden"><div class="tool-title">📘 Word to PDF</div><p class="tool-desc">Convert DOC/DOCX into a clean, printable PDF.</p><input id="wordpdf-input" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden><div class="extra-drop" data-pick="wordpdf-input">📂 <b>Select DOCX</b><br><small>or drag & drop here</small></div><div id="wordpdf-file-card"></div><div class="extra-options"><label>Page size<select id="wordpdf-size"><option>A4</option><option>A3</option><option>Letter</option></select></label><label>Orientation<select id="wordpdf-orient"><option value="p">Portrait</option><option value="l">Landscape</option></select></label><label>Quality<select id="wordpdf-quality"><option value="1.2">Standard</option><option value="1.6" selected>High</option><option value="2">Maximum</option></select></label></div><div class="extra-help">DOCX is converted locally in your browser. Output pages are image-based (not selectable text); complex layouts may differ. Legacy .DOC files are not supported.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="wordToPDF()">📄 CONVERT TO PDF</button><button class="primary-btn" onclick="clearExtraFile('wordpdf-input')">🗑️ Clear</button></div><div id="wordpdf-status" class="compress-status"></div></div>
 <div id="panel-excelpdf" class="panel hidden"><div class="tool-title">📊 Excel to PDF</div><p class="tool-desc">Render selected Excel worksheets into an image-based printable PDF.</p><input id="excelpdf-input" type="file" accept=".xls,.xlsx" hidden><div class="extra-drop" data-pick="excelpdf-input">📂 <b>Select EXCEL</b><br><small>XLS / XLSX • drag & drop</small></div><div id="excelpdf-file-card"></div><div class="extra-options"><label>Orientation<select id="excelpdf-orient"><option value="l">Landscape</option><option value="p">Portrait</option></select></label><label>Scale<select id="excelpdf-scale"><option value="0.9">Fit width</option><option value="1.2" selected>Standard</option><option value="1.5">Large text</option></select></label><label>Sheets<select id="excelpdf-sheets"><option value="all">All sheets</option><option value="first">First sheet</option></select></label></div><div class="extra-help">Each worksheet is rendered for printing; spreadsheet formulas are not edited in the PDF.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="excelToPDF()">📄 CONVERT TO PDF</button><button class="primary-btn" onclick="clearExtraFile('excelpdf-input')">🗑️ Clear</button></div><div id="excelpdf-status" class="compress-status"></div></div>
 <div id="panel-pptpdf" class="panel hidden"><div class="tool-title">📽️ PowerPoint to PDF</div><p class="tool-desc">Prepare PPT/PPTX for PDF conversion.</p><input id="pptpdf-input" type="file" accept=".ppt,.pptx" hidden><div class="extra-drop" data-pick="pptpdf-input">📂 <b>Select PPT / PPTX</b><br><small>or drag & drop here</small></div><div id="pptpdf-file-card"></div><div class="extra-options"><label>Conversion mode<select id="pptpdf-mode"><option value="office">Office engine (server)</option></select></label><label>Slides<input id="pptpdf-pages" class="tool-input" placeholder="All slides"></label></div><div class="extra-help">Uses a hosted Office conversion engine. Your PowerPoint file is uploaded to that service; internet access is required.</div><div class="extra-actions"><button class="primary-btn success-btn" onclick="pptToPDF()">📄 CONVERT TO PDF</button><button class="primary-btn" onclick="clearExtraFile('pptpdf-input')">🗑️ Clear</button></div><div id="pptpdf-status" class="compress-status"></div></div>
@@ -6714,43 +6714,47 @@ async function pageText(page){
 const PDF_TO_WORD_API = 'https://pdf-to-word-api-4zw4.onrender.com';
 
 async function pdfToWord(){
- const f=selectedFile('pdfword-input');
- if(!f){alert('Select PDF first.');return}
- if(!/^https:\/\/[^\s]+\.onrender\.com$/i.test(PDF_TO_WORD_API)){
-   extraStatus('pdfword','⚠️ PDF → Word engine is not connected yet. Deploy the backend on Render, then replace PDF_TO_WORD_API with your Render URL.');
-   return;
- }
+ const f=selectedFile("pdfword-input");if(!f){alert("Select PDF first.");return;}
+ const mode=document.getElementById("pdfword-mode")?.value||"local";
+ const range=document.getElementById("pdfword-pages")?.value?.trim()||"";
  try{
-   const mode=document.getElementById('pdfword-mode')?.value||'high-fidelity';
-   const lang=document.getElementById('pdfword-ocr-lang')?.value||'eng';
-   const range=document.getElementById('pdfword-pages')?.value?.trim()||'';
-   if(f.size>25*1024*1024)throw new Error('PDF is larger than the 25 MB free-service limit.');
-   extraStatus('pdfword','Uploading PDF to the hosted conversion engine... ⏳');
-   const form=new FormData();
-   form.append('file',f,f.name);
-   form.append('mode',mode);
-   form.append('ocr_lang',lang);
-   form.append('page_range',range);
-   const response=await fetch(PDF_TO_WORD_API.replace(/\/$/,'')+'/convert/pdf-to-word',{method:'POST',body:form});
-   if(!response.ok){
-     let msg='Conversion server error ('+response.status+').';
-     try{const j=await response.json();msg=j.detail||j.message||msg}catch(e){}
-     throw new Error(msg);
+  if(mode==="local"){
+   if(!window.pdfjsLib||!window.docx?.Document||!window.docx?.Packer)throw new Error("Local PDF/DOCX libraries did not load. Reload with internet access.");
+   extraStatus("pdfword","Reading PDF text locally… ⏳");
+   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+   const pages=parseRequestedPages(range,pdf.numPages),children=[];
+   for(let i=0;i<pages.length;i++){
+    const pageNo=pages[i];extraStatus("pdfword","Extracting text from page "+pageNo+"/"+pdf.numPages+"…");
+    const lines=await pageText(await pdf.getPage(pageNo));
+    if(i)children.push(new docx.Paragraph({children:[new docx.PageBreak()]}));
+    children.push(new docx.Paragraph({children:[new docx.TextRun({text:"Page "+pageNo,bold:true})]}));
+    lines.forEach(line=>children.push(new docx.Paragraph({children:[new docx.TextRun({text:line})]})));
    }
-   extraStatus('pdfword','Building your editable DOCX with preserved layout... ⏳');
-   const blob=await response.blob();
-   if(!blob.size)throw new Error('The conversion server returned an empty DOCX.');
-   let name=f.name.replace(/\.pdf$/i,'-editable.docx');
-   const cd=response.headers.get('content-disposition')||'';
-   const match=cd.match(/filename\*?=(?:UTF-8''|\")?([^\";]+)/i);
-   if(match)name=decodeURIComponent(match[1].replace(/^\"|\"$/g,''));
-   dlBlob(blob,name);
-   extraStatus('pdfword','✅ DOCX conversion completed. Review layout and text before relying on it.');
- }catch(e){
-   extraStatus('pdfword','❌ PDF to Word failed: '+escapeHTML(e?.message||e));
- }
+   if(!children.length)throw new Error("No pages were selected.");
+   const blob=await docx.Packer.toBlob(new docx.Document({sections:[{children}]}));
+   if(!blob.size)throw new Error("DOCX creation returned an empty file.");
+   dlBlob(blob,f.name.replace(/\.pdf$/i,"-editable-text.docx"));
+   extraStatus("pdfword","✅ Local editable-text DOCX created. Text is editable; original layout, images and tables are not preserved.");
+   return;
+  }
+  if(!/^https:\/\/[^\s]+\.onrender\.com$/i.test(PDF_TO_WORD_API)){
+   throw new Error("Hosted PDF-to-Word engine is not configured.");
+  }
+  if(f.size>25*1024*1024)throw new Error("PDF is larger than the 25 MB hosted-service limit.");
+  const lang=document.getElementById("pdfword-ocr-lang")?.value||"eng";
+  extraStatus("pdfword","Uploading PDF to the hosted conversion engine… ⏳");
+  const form=new FormData();form.append("file",f,f.name);form.append("mode",mode);form.append("ocr_lang",lang);form.append("page_range",range);
+  const response=await fetch(PDF_TO_WORD_API.replace(/\/$/,"")+"/convert/pdf-to-word",{method:"POST",body:form});
+  if(!response.ok){let msg="Conversion server error ("+response.status+").";try{const j=await response.json();msg=j.detail||j.message||msg}catch(e){}throw new Error(msg);}
+  extraStatus("pdfword","Building editable DOCX… ⏳");
+  const blob=await response.blob();if(!blob.size)throw new Error("The conversion server returned an empty DOCX.");
+  let name=f.name.replace(/\.pdf$/i,"-editable.docx");
+  const cd=response.headers.get("content-disposition")||"",match=cd.match(/filename\*?=(?:UTF-8''|\")?([^\";]+)/i);
+  if(match)name=decodeURIComponent(match[1].replace(/^\"|\"$/g,""));
+  dlBlob(blob,name);
+  extraStatus("pdfword","✅ Hosted DOCX conversion completed. Review layout and text before relying on it.");
+ }catch(e){extraStatus("pdfword","❌ PDF to Word failed: "+escapeHTML(e?.message||e));}
 }
-
 async function wordToPDF(){
  const f=selectedFile("wordpdf-input");if(!f){alert("Select a DOCX file first.");return;}
  if(!/\.docx$/i.test(f.name)){extraStatus("wordpdf","❌ Only DOCX is supported by the local browser converter. Legacy DOC needs an Office engine.");return;}
