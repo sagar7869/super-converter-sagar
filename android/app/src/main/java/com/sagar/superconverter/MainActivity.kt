@@ -1,6 +1,10 @@
 package com.sagar.superconverter
 
 import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.os.Build
 import android.os.Environment
@@ -41,9 +45,12 @@ class MainActivity : ComponentActivity() {
             .build()
     }
 
+    private var scannerStarting = false
+
     private val scannerLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
+        scannerStarting = false
         if (result.resultCode != RESULT_OK) {
             notifyWeb("scanCancelled", "{}")
             return@registerForActivityResult
@@ -56,11 +63,24 @@ class MainActivity : ComponentActivity() {
                 return@registerForActivityResult
             }
             val saved = savePdfToDownloads(pdfUri)
+            val pages = scan.pages.orEmpty()
+            pages.forEachIndexed { index, page ->
+                try {
+                    val payload = JSONObject()
+                        .put("index", index + 1)
+                        .put("total", pages.size)
+                        .put("dataUrl", pageImageDataUrl(page.imageUri))
+                    notifyWeb("scanPage", payload.toString())
+                } catch (pageError: Exception) {
+                    android.util.Log.w("SuperConverter", "Could not return scanned page ${index + 1}", pageError)
+                }
+            }
             val payload = JSONObject()
                 .put("name", saved.name)
                 .put("uri", saved.uri)
                 .put("location", saved.location)
-                .put("pages", scan.pdf?.pageCount ?: 0)
+                .put("pages", scan.pdf?.pageCount ?: pages.size)
+                .put("importedPages", pages.size)
             notifyWeb("scanCompleted", payload.toString())
         } catch (error: Exception) {
             notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Unable to save scanned PDF."))
@@ -147,6 +167,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startDocumentScanner() {
+        if (scannerStarting) return
+        scannerStarting = true
         val options = GmsDocumentScannerOptions.Builder()
             .setGalleryImportAllowed(true)
             .setPageLimit(100)
@@ -160,11 +182,40 @@ class MainActivity : ComponentActivity() {
         GmsDocumentScanning.getClient(options)
             .getStartScanIntent(this)
             .addOnSuccessListener { intentSender ->
-                scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                try {
+                    scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                } catch (error: Exception) {
+                    scannerStarting = false
+                    notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Scanner could not start."))
+                }
             }
             .addOnFailureListener { error ->
+                scannerStarting = false
                 notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Scanner could not start."))
             }
+    }
+
+    // Return a memory-bounded JPEG preview to the web app so it can render page
+    // thumbnails and let the user re-create/export a PDF from the scanned pages.
+    private fun pageImageDataUrl(uri: android.net.Uri): String {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: error("Could not read scanned page image.")
+        val maxSide = 1800
+        var sample = 1
+        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > maxSide) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+        val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: error("Could not decode scanned page image.")
+        val scaled = if (maxOf(bitmap.width, bitmap.height) > maxSide) {
+            val factor = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * factor).toInt().coerceAtLeast(1),
+                (bitmap.height * factor).toInt().coerceAtLeast(1), true).also { if (it !== bitmap) bitmap.recycle() }
+        } else bitmap
+        val output = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 86, output)
+        scaled.recycle()
+        return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
     }
 
     private data class SavedPdf(val name: String, val uri: String, val location: String)
