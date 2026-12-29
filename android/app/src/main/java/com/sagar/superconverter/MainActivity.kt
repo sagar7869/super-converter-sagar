@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
     ) { granted ->
         val pending = pendingNotification
         pendingNotification = null
-        if (granted && pending != null) showDownloadNotification(pending.first, pending.second)
+        if (granted && pending != null) postDownloadNotification(pending.first, pending.second)
     }
 
     private val scannerLauncher = registerForActivityResult(
@@ -331,8 +331,8 @@ class MainActivity : ComponentActivity() {
                 if (isMainFrame && sourceOrigin.host == "sagar7869.github.io") {
                     when {
                         message.data == "launchScanner" -> runOnUiThread { startDocumentScanner() }
-                        message.data.startsWith("saveScannedPdf:") -> {
-                            val requestedName = message.data.removePrefix("saveScannedPdf:")
+                        message.data?.startsWith("saveScannedPdf:") == true -> {
+                            val requestedName = message.data.orEmpty().removePrefix("saveScannedPdf:")
                             runOnUiThread { savePendingScannedPdf(requestedName) }
                         }
                     }
