@@ -6777,63 +6777,52 @@ async function unlockPDF(){
   if(!f){alert('Select PDF first.');return}
   if(!pw){alert('Enter the current PDF password.');return}
   if(!window.pdfjsLib||!window.jspdf?.jsPDF){
-    extraStatus('unlock','❌ PDF engine did not load. Please reload the page with internet access.');
+    extraStatus('unlock','❌ PDF engine is unavailable. Reopen the app and try again.');
     return;
   }
+  let loadingTask=null,pdf=null;
   try{
     extraStatus('unlock','Opening encrypted PDF with the password... ⏳');
     const bytes=new Uint8Array(await f.arrayBuffer());
-    let passwordUsed=false;
-    const loadingTask=pdfjsLib.getDocument({
-      data:bytes,
-      password:pw,
-      isEvalSupported:true,
-      useWorkerFetch:true
-    });
-    const pdf=await loadingTask.promise;
+    loadingTask=pdfjsLib.getDocument({data:bytes,password:pw,isEvalSupported:true,useWorkerFetch:true});
+    pdf=await loadingTask.promise;
     const {jsPDF}=window.jspdf;
     let outPdf=null;
-
     for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
       extraStatus('unlock',`Decrypting page ${pageNo}/${pdf.numPages}... ⏳`);
-      const page=await pdf.getPage(pageNo);
-      const base=page.getViewport({scale:1});
-      const scale=Math.min(2,Math.max(1.35,1800/Math.max(base.width,base.height)));
-      const viewport=page.getViewport({scale});
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.ceil(viewport.width);
-      canvas.height=Math.ceil(viewport.height);
-      const ctx=canvas.getContext('2d',{alpha:false});
-      ctx.fillStyle='#ffffff';
-      ctx.fillRect(0,0,canvas.width,canvas.height);
-      await page.render({canvasContext:ctx,viewport}).promise;
-
-      const pageW=base.width;
-      const pageH=base.height;
-      const orientation=pageW>pageH?'landscape':'portrait';
-      if(!outPdf){
-        outPdf=new jsPDF({orientation,unit:'pt',format:[pageW,pageH],compress:true});
-      }else{
-        outPdf.addPage([pageW,pageH],orientation);
+      const page=await pdf.getPage(pageNo);let canvas=null;
+      try{
+        const base=page.getViewport({scale:1});
+        const safeScale=Math.min(2,Math.max(1.35,1800/Math.max(base.width,base.height)),Math.sqrt(16000000/(base.width*base.height)));
+        const viewport=page.getViewport({scale:Math.max(.25,safeScale)});
+        canvas=document.createElement('canvas');
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        const ctx=canvas.getContext('2d',{alpha:false});
+        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+        await page.render({canvasContext:ctx,viewport}).promise;
+        const pageW=base.width,pageH=base.height,orientation=pageW>pageH?'landscape':'portrait';
+        if(!outPdf)outPdf=new jsPDF({orientation,unit:'pt',format:[pageW,pageH],compress:true});
+        else outPdf.addPage([pageW,pageH],orientation);
+        outPdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,pageW,pageH,undefined,'FAST');
+      }finally{
+        if(canvas){canvas.width=0;canvas.height=0;canvas.remove()}
+        try{page.cleanup()}catch(_){}
       }
-      outPdf.addImage(canvas.toDataURL('image/jpeg',0.94),'JPEG',0,0,pageW,pageH,undefined,'FAST');
-      canvas.width=1; canvas.height=1;
     }
-
     if(!outPdf)throw new Error('No pages found in this PDF.');
     dlBlob(outPdf.output('blob'),f.name.replace(/\.pdf$/i,'')+'-unlocked.pdf');
-
-    const pwEl=document.getElementById('unlock-password');
-    if(pwEl)pwEl.value='';
+    const pwEl=document.getElementById('unlock-password');if(pwEl)pwEl.value='';
     extraStatus('unlock','✅ Password removed. Downloaded PDF no longer asks for the old password.');
   }catch(e){
-    const msg=String(e?.message||e);
-    const lower=msg.toLowerCase();
+    const msg=String(e?.message||e),lower=msg.toLowerCase();
     if(lower.includes('password')||lower.includes('incorrect')||lower.includes('passwordexception')){
       extraStatus('unlock','❌ Incorrect PDF password. Please enter the correct password and try again.');
     }else{
       extraStatus('unlock','❌ '+escapeHTML(msg));
     }
+  }finally{
+    if(pdf){try{await pdf.cleanup()}catch(_){}}
+    if(loadingTask){try{await loadingTask.destroy()}catch(_){}}
   }
 }
 async function protectPDF(){
