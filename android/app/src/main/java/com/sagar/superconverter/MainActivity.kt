@@ -38,6 +38,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -303,14 +304,37 @@ class MainActivity : ComponentActivity() {
     // Return a memory-bounded JPEG preview to the web app so it can render page
     // thumbnails and let the user re-create/export a PDF from the scanned pages.
     private fun pageImageDataUrl(uri: android.net.Uri): String {
+        // Read the provider-backed scanner URI once. Some ML Kit content providers
+        // do not reliably support opening the same temporary URI twice.
+        val imageBytes = try {
+            contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                    FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
+                }
+                ?: error("Scanner image URI returned no readable data.")
+        } catch (streamError: Exception) {
+            try {
+                contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                    FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
+                } ?: throw streamError
+            } catch (descriptorError: Exception) {
+                throw IllegalStateException(
+                    "Scanner image could not be opened. The PDF preview fallback will be used.",
+                    descriptorError
+                )
+            }
+        }
+        if (imageBytes.isEmpty()) error("Scanner returned an empty page image.")
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: error("Could not read scanned page image.")
+        BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            error("Scanner page image is not a readable image.")
+        }
         val maxSide = 1800
         var sample = 1
         while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > maxSide) sample *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
-        val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, options)
             ?: error("Could not decode scanned page image.")
         val scaled = if (maxOf(bitmap.width, bitmap.height) > maxSide) {
             val factor = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
