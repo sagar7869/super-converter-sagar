@@ -707,6 +707,8 @@ class MainActivity : ComponentActivity() {
         }
         pendingScanPdfUri = null
         scannerStarting = false
+        try { updateReceiver?.let { unregisterReceiver(it) } } catch (_: Exception) { }
+        updateReceiver = null
         if (::webView.isInitialized) {
             try {
                 webView.stopLoading()
