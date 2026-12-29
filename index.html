@@ -6840,14 +6840,30 @@ async function protectPDF(){
  }catch(e){extraStatus('protect','❌ '+escapeHTML(e.message||e)+' — If AES-256 fails on a non-HTTPS page, serve this HTML from HTTPS/localhost.')}
 }
 let organizeState=[];
+let organizePdfLoadingTask=null,organizePdfDocument=null;
+async function clearOrganizePdf(){
+ if(organizePdfDocument){try{await organizePdfDocument.cleanup()}catch(_){}}
+ if(organizePdfLoadingTask){try{await organizePdfLoadingTask.destroy()}catch(_){}}
+ organizePdfDocument=null;organizePdfLoadingTask=null;
+}
+window.__clearOrganizePdf=clearOrganizePdf;
 async function initOrganizePreview(){
  const f=selectedFile('organize-input'), box=document.getElementById('organize-preview'); if(!f||!box)return;
- try{const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;organizeState=Array.from({length:pdf.numPages},(_,i)=>i+1);document.getElementById('organize-order').value=organizeState.join(',');await renderOrganizePreview(pdf)}catch(e){box.innerHTML='<div class="extra-help">❌ '+escapeHTML(e.message)+'</div>'}
+ try{
+  await clearOrganizePdf();
+  organizePdfLoadingTask=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())});
+  organizePdfDocument=await organizePdfLoadingTask.promise;
+  organizeState=Array.from({length:organizePdfDocument.numPages},(_,i)=>i+1);
+  document.getElementById('organize-order').value=organizeState.join(',');
+  await renderOrganizePreview(organizePdfDocument);
+ }catch(e){box.innerHTML='<div class="extra-help">❌ '+escapeHTML(e.message)+'</div>'}
 }
 async function renderOrganizePreview(pdf){
  const box=document.getElementById('organize-preview');if(!box)return;box.innerHTML='';
  for(let i=0;i<organizeState.length;i++){const pageNo=organizeState[i],card=document.createElement('div');card.className='org-card';card.innerHTML=`<canvas></canvas><div class="org-head"><b>Page ${pageNo}</b><span>${i+1}/${organizeState.length}</span></div><div class="org-actions"><button type="button" data-up>↑</button><button type="button" data-down>↓</button><button type="button" data-del>✕</button></div>`;box.appendChild(card);
-  const p=await pdf.getPage(pageNo),v=p.getViewport({scale:.35}),c=card.querySelector('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
+  const p=await pdf.getPage(pageNo),v=p.getViewport({scale:.35}),c=card.querySelector('canvas');
+  try{c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;}
+  finally{try{p.cleanup()}catch(_){}}
   card.querySelector('[data-up]').onclick=()=>{if(i>0){[organizeState[i-1],organizeState[i]]=[organizeState[i],organizeState[i-1]];syncOrganizeOrder();renderOrganizePreview(pdf)}};
   card.querySelector('[data-down]').onclick=()=>{if(i<organizeState.length-1){[organizeState[i+1],organizeState[i]]=[organizeState[i],organizeState[i+1]];syncOrganizeOrder();renderOrganizePreview(pdf)}};
   card.querySelector('[data-del]').onclick=()=>{organizeState.splice(i,1);syncOrganizeOrder();renderOrganizePreview(pdf)};
@@ -8841,7 +8857,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     try{if(id==='scan'){clearScannedPages();scannedPagesBuffer.length=0;editingIndex=-1;sourceCanvas=null;workingImageObj=null;originalImageDataBackup=null;currentRotation=0;isFilterActive=false}}catch(e){}
     try{if(id==='split'){splitPDFFile=null;splitResults=[]}}catch(e){}
     try{if(id==='compress'){compressPDFFile=null;compressedPDFBlob=null;compressedPDFName=''}}catch(e){}
-    try{if(id==='organize'){organizeState=[]}}catch(e){}
+    try{if(id==='organize'){organizeState=[];window.__clearOrganizePdf?.()}}catch(e){}
 
     // Clear generated UI but keep the permanent upload/drop zone.
     p.querySelectorAll('[id$="-file-card"],#merge-queue,#resize-queue,#file-preview-list,#selected-files,#pdf-preview-list,#compress-preview-list,#split-result-list,#organize-preview,#scanned-grid,.v4-summary,.v11-summary,.v11-final-summary,.v11-output-progress,.v4-progress-wrap,[id$="-progress"]').forEach(el=>{try{el.innerHTML='';el.classList.add('hidden')}catch(e){}});
