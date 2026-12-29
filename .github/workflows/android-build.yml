@@ -125,7 +125,7 @@ jobs:
             throw new Error('PDF Editor still depends on remote conversion libraries.');
           }
           if (!editor.includes('bytes:new Uint8Array(bytes)')) throw new Error('PDF Editor image annotations must use typed arrays to avoid large JS number arrays.');
-          if (!editor.includes('img.close?.()')) throw new Error('PDF Editor must release decoded image bitmaps after importing.');
+          if (!editor.includes('img?.close?.()')) throw new Error('PDF Editor must release decoded image bitmaps after importing.');
           console.log('Tool audit: ' + tabs.length + ' tool tabs have matching panels; ' + handlers.size + ' inline handlers resolve; Android editor bundle matches; native WebView/bitmap cleanup checks passed.');
           NODE
       - name: Build debug APK
