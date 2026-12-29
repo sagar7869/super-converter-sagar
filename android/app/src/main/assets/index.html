@@ -1580,7 +1580,11 @@ body{
     <button id="tab-pagenum" class="tool-card" onclick="switchTab('pagenum')">🔢 Page Numbers</button>
     <button id="tab-ocr" class="tool-card" onclick="switchTab('ocr')">🔎 OCR PDF</button>
 
-</div>
+</div>\n\n<section id="sc-update-card" class="sc-update-card" aria-live="polite">
+<div class="sc-update-head"><div><strong>🔄 App Updates</strong><small id="sc-update-current">Installed version: 1.1.2</small></div><span id="sc-update-badge">Checking…</span></div>
+<p id="sc-update-status">Checking for the latest version…</p><div id="sc-update-details" class="hidden"></div>
+<div class="sc-update-actions"><button type="button" id="sc-update-check" class="sc-update-btn">Check for Updates</button><button type="button" id="sc-update-install" class="sc-update-btn sc-update-primary hidden">Download &amp; Install</button></div></section>
+<div id="sc-update-modal" class="sc-update-modal hidden" role="dialog" aria-modal="true" aria-labelledby="sc-update-modal-title"><div class="sc-update-modal-box"><h2 id="sc-update-modal-title">New update available</h2><p id="sc-update-modal-copy"></p><div class="sc-update-actions"><button type="button" id="sc-update-later" class="sc-update-btn">Later</button><button type="button" id="sc-update-now" class="sc-update-btn sc-update-primary">Update Now</button></div></div></div>\n
 
 
 <!-- =====================================================
@@ -8629,6 +8633,20 @@ body.v10-colorful .v17-name-card:before{content:"";position:absolute;inset:-2px;
 #output-modal .output-modal-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:9px!important;margin-top:12px!important}
 #output-modal .output-modal-actions button{width:100%!important;min-height:46px!important}
 #output-modal #output-drive-help:empty{display:none!important}
+/* Compact app update area */
+.sc-update-card{width:100%;max-width:600px;margin:0 auto 14px;padding:12px;text-align:left;background:#111d32;border:1px solid #475569;border-radius:12px}
+.sc-update-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sc-update-head strong{font-size:13px;color:#e2e8f0}.sc-update-head small{display:block;margin-top:3px;color:#94a3b8;font-size:10px}
+#sc-update-badge{font-size:10px;font-weight:800;color:#a5b4fc}
+#sc-update-status{margin:9px 0;color:#cbd5e1;font-size:11px;line-height:1.5}
+#sc-update-details{font-size:11px;color:#94a3b8;line-height:1.55;white-space:pre-line}
+.sc-update-actions{display:flex;gap:8px;margin-top:9px}
+.sc-update-btn{flex:1;min-height:39px;padding:8px;border:1px solid #475569;border-radius:8px;background:#263449;color:#e2e8f0;font-size:11px;font-weight:800}
+.sc-update-primary{background:#4f46e5;border-color:#6366f1;color:#fff}
+.sc-update-modal{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.82)}
+.sc-update-modal.hidden{display:none!important}
+.sc-update-modal-box{width:100%;max-width:420px;padding:18px;text-align:left;background:#1e293b;border:1px solid #64748b;border-radius:15px;box-shadow:0 18px 60px #0009}
+.sc-update-modal-box h2{margin:0 0 8px;font-size:17px;color:#fff}.sc-update-modal-box p{font-size:12px;line-height:1.6;color:#cbd5e1}
 </style>
 <script id="v17-premium-colorful-files-js">
 (function(){
@@ -8988,5 +9006,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const n=parseFloat(e.target.value); if(Number.isFinite(n)&&n>0)e.target.setCustomValidity('');
     }
   },true);
+})();
+</script>
+
+<script id="sc-update-manager">
+(function(){
+'use strict';
+const META_URL='https://raw.githubusercontent.com/sagar7869/super-converter-sagar/nextgen-platform/app-update.json';
+let latest=null,checking=false;
+const el=id=>document.getElementById(id);
+function nativeSend(message){try{if(window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==='function'){window.SuperConverterNative.postMessage(message);return true;}}catch(e){}return false;}
+function installed(){return window.__SC_NATIVE_APP_VERSION||{versionCode:13,versionName:'1.1.2'};}
+function status(message,badge){el('sc-update-status').textContent=message;el('sc-update-badge').textContent=badge||'';}
+function render(meta){
+latest=meta;const current=installed();el('sc-update-current').textContent='Installed version: '+current.versionName+' ('+current.versionCode+')';
+if(Number(meta.versionCode)<=Number(current.versionCode)){status('You’re up to date. No newer version is available.','Up to date');el('sc-update-install').classList.add('hidden');el('sc-update-details').classList.add('hidden');return;}
+status('A new version is ready to install.','Update available');el('sc-update-details').textContent='Version '+meta.versionName+' • '+(meta.fileSize||'Size shown during download')+'\n'+(meta.releaseNotes||'Latest improvements and fixes.');el('sc-update-details').classList.remove('hidden');el('sc-update-install').classList.remove('hidden');
+try{if(localStorage.getItem('sc-update-prompted-version')!==String(meta.versionCode)){el('sc-update-modal-copy').textContent='Super Converter '+meta.versionName+' is available. '+(meta.releaseNotes||'Install the latest improvements.');el('sc-update-modal').classList.remove('hidden');localStorage.setItem('sc-update-prompted-version',String(meta.versionCode));}}catch(e){}
+}
+async function check(){if(checking)return;checking=true;el('sc-update-check').disabled=true;status('Checking the latest version…','Checking');try{const response=await fetch(META_URL+'?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('Update server returned '+response.status);const meta=await response.json();if(!Number.isInteger(Number(meta.versionCode))||!meta.versionName||!meta.apkUrl)throw new Error('Update information is incomplete.');render(meta);}catch(e){status('Could not check for updates. Check your internet connection and try again.','Check failed');}finally{checking=false;el('sc-update-check').disabled=false;}}
+function download(){if(!latest)return;const url=latest.apkUrl;if(!/^https:\/\//i.test(url)){status('The update link is not secure.','Blocked');return;}const filename='Super-Converter-'+latest.versionName+'.apk';if(nativeSend('downloadAppUpdate|'+url+'|'+filename)){status('Starting secure APK download…','Downloading');return;}window.open(url,'_blank','noopener');status('APK download opened. Install it after the download completes.','Download opened');}
+el('sc-update-check').addEventListener('click',check);el('sc-update-install').addEventListener('click',download);el('sc-update-now').addEventListener('click',()=>{el('sc-update-modal').classList.add('hidden');download();});el('sc-update-later').addEventListener('click',()=>el('sc-update-modal').classList.add('hidden'));
+window.SuperConverterNativeResult=window.SuperConverterNativeResult||function(){};const previous=window.SuperConverterNativeResult;
+window.SuperConverterNativeResult=function(type,payload){if(type==='appUpdateDownloadStarted')status('Download started. You can continue using the app.','Downloading');else if(type==='appUpdateDownloaded')status('APK downloaded. Tap Install update to continue.','Downloaded');else if(type==='appUpdateError')status(String(payload||'Update download failed.'),'Download failed');try{previous(type,payload);}catch(e){}};
+window.__SC_CHECK_UPDATES=check;document.addEventListener('DOMContentLoaded',check);
 })();
 </script>
