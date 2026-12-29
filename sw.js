@@ -1,4 +1,4 @@
-const CACHE_NAME = 'super-converter-pro-v21-20260919-2';
+const CACHE_NAME = 'super-converter-pro-v22-offline-20261229-1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -48,7 +48,9 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     caches.match(request).then(cached => {
       const network = fetch(request).then(response => {
-        if (response && response.ok) {
+        // Classic CDN scripts are often opaque (status 0) because they load in no-cors mode.
+        // Cache them too so a PWA that has completed its first online load can reopen offline.
+        if (response && (response.ok || response.type === 'opaque')) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
         }
