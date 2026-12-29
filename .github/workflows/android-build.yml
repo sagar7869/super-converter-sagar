@@ -83,8 +83,8 @@ jobs:
           if (app !== fs.readFileSync('android/app/src/main/assets/index.html', 'utf8')) {
             throw new Error('Bundled Android app UI is out of sync with nextgen-platform index.html.');
           }
-          for (const id of ['smart-scan-camera-btn', 'smart-scan-gallery-btn', 'scanned-grid', 'save-pdf-btn']) {
-            if (!app.includes('id="' + id + '"')) throw new Error('Smart Scan UI is missing required element: ' + id);
+          for (const id of ['smart-scan-source-actions', 'gallery-input', 'scanned-grid', 'save-pdf-btn']) {
+            if (id === 'smart-scan-source-actions' ? !app.includes('class="jpgpdf-source-actions smart-scan-source-actions"') : !app.includes('id="' + id + '"')) throw new Error('Smart Scan UI is missing required element: ' + id);
           }
           for (const required of ['async function handleGallery(', 'function openSmartScanCamera(', 'function renderPages(', 'dlBlob(blob,"Smart_Scan.pdf")', 'saveGeneratedPdf:', 'async function finishOutputDownload()']) {
             if (!app.includes(required)) throw new Error('Camera/gallery Smart Scan flow is missing: ' + required);
