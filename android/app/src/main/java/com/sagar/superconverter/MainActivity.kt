@@ -1,17 +1,24 @@
 package com.sagar.superconverter
 
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ContentValues
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import androidx.core.app.NotificationCompat
 import androidx.webkit.WebViewAssetLoader
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -46,6 +53,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private var scannerStarting = false
+    private var pendingScanPdfUri: android.net.Uri? = null
+    private var pendingNotification: Pair<String, String>? = null
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pending = pendingNotification
+        pendingNotification = null
+        if (granted && pending != null) showDownloadNotification(pending.first, pending.second)
+    }
 
     private val scannerLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -63,14 +80,14 @@ class MainActivity : ComponentActivity() {
                 return@registerForActivityResult
             }
             val pages = scan.pages.orEmpty()
-            // The same native scanner also powers the JPG-to-PDF camera button.
-            // Only Smart Scan should auto-save the scanner's PDF; JPG-to-PDF receives JPEGs.
+            // Keep the scanner PDF in temporary app-owned storage. Do not publish it
+            // to Downloads until the user reviews thumbnails and taps Save as PDF.
             webView.evaluateJavascript(
                 "(function(){var p=document.getElementById('panel-jpgpdf');return p&&!p.classList.contains('hidden')?'jpgpdf':'scan';})()"
             ) { panelValue ->
                 try {
                     val activePanel = panelValue?.trim('"') ?: "scan"
-                    val saved = if (activePanel == "jpgpdf") null else savePdfToDownloads(pdfUri)
+                    if (activePanel == "scan") pendingScanPdfUri = pdfUri
                     pages.forEachIndexed { index, page ->
                         try {
                             val pagePayload = JSONObject()
@@ -83,9 +100,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val payload = JSONObject()
-                        .put("name", saved?.name ?: "Scanned photos")
-                        .put("uri", saved?.uri ?: "")
-                        .put("location", saved?.location ?: "JPG to PDF image queue")
+                        .put("name", "Scanned pages ready")
+                        .put("uri", "")
+                        .put("location", "Not saved yet")
                         .put("pages", scan.pdf?.pageCount ?: pages.size)
                         .put("importedPages", pages.size)
                         .put("targetPanel", activePanel)
@@ -274,8 +291,14 @@ class MainActivity : ComponentActivity() {
                 "SuperConverterNative",
                 setOf("https://sagar7869.github.io", "https://appassets.androidplatform.net")
             ) { _, message, sourceOrigin, isMainFrame, _ ->
-                if (isMainFrame && sourceOrigin.host == "sagar7869.github.io" && message.data == "launchScanner") {
-                    runOnUiThread { startDocumentScanner() }
+                if (isMainFrame && sourceOrigin.host == "sagar7869.github.io") {
+                    when {
+                        message.data == "launchScanner" -> runOnUiThread { startDocumentScanner() }
+                        message.data.startsWith("saveScannedPdf:") -> {
+                            val requestedName = message.data.removePrefix("saveScannedPdf:")
+                            runOnUiThread { savePendingScannedPdf(requestedName) }
+                        }
+                    }
                 }
             }
         }
@@ -337,8 +360,9 @@ class MainActivity : ComponentActivity() {
 
     private data class SavedPdf(val name: String, val uri: String, val location: String)
 
-    private fun savePdfToDownloads(sourceUri: android.net.Uri): SavedPdf {
-        val name = "SuperScan_" + System.currentTimeMillis() + ".pdf"
+    private fun savePdfToDownloads(sourceUri: android.net.Uri, requestedName: String): SavedPdf {
+        val cleanBase = requestedName.trim().replace(Regex("[\\\\/:*?\\\"<>|]"), "_").removeSuffix(".pdf").removeSuffix(".PDF").ifBlank { "Scanned_Document" }
+        val name = "$cleanBase.pdf"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -370,6 +394,60 @@ class MainActivity : ComponentActivity() {
         val input = contentResolver.openInputStream(sourceUri) ?: error("Could not read scanned PDF.")
         input.use { source -> FileOutputStream(file).use { output -> source.copyTo(output) } }
         return SavedPdf(name, android.net.Uri.fromFile(file).toString(), "App storage / Downloads / Super Converter")
+    }
+
+    private fun savePendingScannedPdf(requestedName: String) {
+        val source = pendingScanPdfUri
+        if (source == null) {
+            notifyWeb("scanFailed", JSONObject.quote("Scanned PDF is no longer available. Please scan again."))
+            return
+        }
+        try {
+            val saved = savePdfToDownloads(source, requestedName)
+            pendingScanPdfUri = null
+            val payload = JSONObject()
+                .put("name", saved.name)
+                .put("uri", saved.uri)
+                .put("location", saved.location)
+            notifyWeb("scanSaved", payload.toString())
+            postDownloadNotification(saved.name, saved.location)
+        } catch (error: Exception) {
+            notifyWeb("scanFailed", JSONObject.quote(error.message ?: "Could not save the scanned PDF."))
+        }
+    }
+
+    private fun postDownloadNotification(name: String, location: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingNotification = name to location
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        val manager = getSystemService(NotificationManager::class.java)
+        val channelId = "super_converter_downloads"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "Downloads", NotificationManager.IMPORTANCE_DEFAULT)
+            )
+        }
+        val openApp = PendingIntent.getActivity(
+            this, 4102, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("Download complete")
+            .setContentText("$name saved in $location")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$name saved in $location"))
+            .setContentIntent(openApp)
+            .setAutoCancel(true)
+            .build()
+        try {
+            manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+        } catch (_: SecurityException) {
+            // The PDF is already saved even if notification permission is denied.
+        }
     }
 
     private fun notifyWeb(callback: String, json: String) {
