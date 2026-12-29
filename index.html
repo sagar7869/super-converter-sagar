@@ -6831,6 +6831,25 @@ async function pptToPDF(){
   extraStatus("pptpdf","✅ PowerPoint converted to PDF.");
  }catch(e){extraStatus("pptpdf","❌ "+escapeHTML(e?.message||e));}
 }
+function parseRequestedPages(spec,total){
+    const value=String(spec||"").trim();
+    if(!value)return Array.from({length:total},(_,i)=>i+1);
+    const result=[],seen=new Set();
+    for(const token of value.split(",")){
+        const part=token.trim();if(!part)continue;
+        const match=part.match(/^(\d+)\s*-\s*(\d+)$/);
+        let start,end;
+        if(match){start=Number(match[1]);end=Number(match[2]);}
+        else if(/^\d+$/.test(part)){start=end=Number(part);}
+        else throw new Error("Invalid page range: "+part);
+        if(start<1||end<1||start>total||end>total)throw new Error("Page range "+part+" is outside the document (1-"+total+").");
+        if(start>end)[start,end]=[end,start];
+        for(let n=start;n<=end;n++)if(!seen.has(n)){seen.add(n);result.push(n);}
+    }
+    if(!result.length)throw new Error("Enter at least one valid page number.");
+    return result;
+}
+
 async function pdfToJPG(){
  const f=selectedFile("pdfjpg-input");if(!f){alert("Select PDF first.");return;}
  try{
@@ -6846,7 +6865,7 @@ async function pdfToJPG(){
    const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
    const ctx=c.getContext("2d",{alpha:false});if(format==="image/jpeg"){ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);}
    await p.render({canvasContext:ctx,viewport:v}).promise;
-   const blob=await new Promise(resolve=>c.toBlob(resolve,format,format==="image/jpeg"?.92:undefined));
+   const blob=await new Promise(resolve=>c.toBlob(resolve,format,format==="image/jpeg" ? .92 : undefined));
    if(!blob)throw new Error("Could not export page "+i+".");
    dlBlob(blob,f.name.replace(/\.pdf$/i,"")+"-page-"+i+"."+ext);c.width=1;c.height=1;
   }
