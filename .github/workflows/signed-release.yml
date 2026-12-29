@@ -93,8 +93,8 @@ jobs:
         run: |
           gradle --no-daemon -p android :app:assembleRelease :app:bundleRelease \
             -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Super-Converter.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Super-Converter.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Super-Converter.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Super-Converter.aab"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose "$RUNNER_TEMP/Super-Converter.apk"
 
       - name: Publish GitHub release
