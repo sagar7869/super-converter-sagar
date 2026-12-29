@@ -249,7 +249,7 @@ class MainActivity : ComponentActivity() {
                                 if(typeof previous==='function')previous(type,data);
                                 if(typeof renderPages==='function')renderPages();
                                 var count=(typeof scannedPages!=='undefined')?scannedPages.length:0;
-                                if(status)status.innerText='✓ '+(data.name||'Scanned PDF')+' saved in '+(data.location||'Downloads')+' · '+count+' page preview(s) ready. You can scan again or save a PDF below.';
+                                if(status)status.innerText='✓ '+count+' page(s) ready. Review thumbnails, scan more pages, then tap SAVE AS PDF. Nothing has been saved yet.';
                                 return;
                               }
                               if(type==='scanFailed'){
