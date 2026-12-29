@@ -39,6 +39,8 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.FileInputStream
+import java.io.InputStream
+import android.view.ViewGroup
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -342,8 +344,11 @@ class MainActivity : ComponentActivity() {
                 (bitmap.height * factor).toInt().coerceAtLeast(1), true).also { if (it !== bitmap) bitmap.recycle() }
         } else bitmap
         val output = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, 86, output)
-        scaled.recycle()
+        try {
+            scaled.compress(Bitmap.CompressFormat.JPEG, 86, output)
+        } finally {
+            scaled.recycle()
+        }
         return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
     }
 
@@ -364,8 +369,11 @@ class MainActivity : ComponentActivity() {
                     bitmap.eraseColor(Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     val output = ByteArrayOutputStream()
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 86, output)
-                    bitmap.recycle()
+                    try {
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 86, output)
+                    } finally {
+                        bitmap.recycle()
+                    }
                     return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
                 } finally {
                     page.close()
@@ -526,6 +534,32 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onDestroy() {
+        // Release the WebView and outstanding callbacks with the Activity. WebView
+        // owns native/browser resources that otherwise survive an Activity teardown.
+        try {
+            filePathCallback?.onReceiveValue(null)
+        } catch (_: Exception) {
+        } finally {
+            filePathCallback = null
+        }
+        pendingScanPdfUri = null
+        scannerStarting = false
+        if (::webView.isInitialized) {
+            try {
+                webView.stopLoading()
+                webView.webChromeClient = null
+                webView.webViewClient = WebViewClient()
+                (webView.parent as? ViewGroup)?.removeView(webView)
+                webView.removeAllViews()
+                webView.destroy()
+            } catch (error: Exception) {
+                android.util.Log.w("SuperConverter", "WebView cleanup failed", error)
+            }
+        }
+        super.onDestroy()
     }
 
     @Suppress("DEPRECATION")
