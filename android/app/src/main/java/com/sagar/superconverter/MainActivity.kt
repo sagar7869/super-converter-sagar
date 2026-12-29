@@ -156,6 +156,24 @@ class MainActivity : ComponentActivity() {
                             var camera=scan.querySelector('.camera-box');
                             if(camera)camera.insertAdjacentElement('afterend',s);else scan.appendChild(s);
                           }
+                          // Always open the native multi-page scanner from the camera button.
+                          // This avoids WebView deciding to show a one-file picker instead.
+                          if(scan){
+                            var cameraButton=scan.querySelector('button[onclick*="camera-input"]');
+                            if(cameraButton&&!cameraButton.dataset.nativeScannerBound){
+                              cameraButton.dataset.nativeScannerBound='1';
+                              cameraButton.removeAttribute('onclick');
+                              cameraButton.addEventListener('click',function(event){
+                                event.preventDefault();
+                                if(window.SuperConverterNative&&typeof window.SuperConverterNative.postMessage==='function'){
+                                  window.SuperConverterNative.postMessage('launchScanner');
+                                }else{
+                                  var input=document.getElementById('camera-input');
+                                  if(input)input.click();
+                                }
+                              });
+                            }
+                          }
                           // Older published web pages only receive the final native PDF
                           // callback. Bridge each JPEG page into the existing thumbnail/PDF flow.
                           if(!window.__nativeScanPageHandlerV2){
