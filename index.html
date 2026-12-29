@@ -2282,6 +2282,7 @@ let activeTab="merge";
 let queue=[];
 
 let scannedPages=[];
+let galleryQueue=[];
 function clearScannedPages(){
     try{
         if(Array.isArray(scannedPages)){
@@ -2797,15 +2798,26 @@ async function handleGallery(inputOrFiles){
     const files=Array.from(input ? input.files : (inputOrFiles||[]));
     if(input)input.value="";
     if(!files.length)return;
-    // Gallery pages must be included in the final PDF with every camera page.
-    // Therefore use the shared image-to-PDF path, never the native scanner-only PDF.
-    window.__nativeScanPdfReady = false;
-    window.__nativeScanSessionActive = false;
+    window.__nativeScanPdfReady=false;
+    window.__nativeScanSessionActive=false;
+    galleryQueue=files.slice();
     const status=document.getElementById("native-scan-status");
-    if(status)status.innerText="Importing "+files.length+" gallery photo(s)…";
-    // Process sequentially because the image workspace uses one shared canvas.
-    for(const file of files) await openScanner(file,true);
-    if(status)status.innerText="✓ "+scannedPages.length+" page(s) ready. Review thumbnails and tap SAVE AS PDF.";
+    if(status)status.innerText=galleryQueue.length+" photo(s) selected. Edit each page, then tap KEEP PAGE.";
+    openNextGalleryPhoto();
+}
+
+function openNextGalleryPhoto(){
+    if(!galleryQueue.length){
+        const status=document.getElementById("native-scan-status");
+        if(status)status.innerText="✓ "+scannedPages.length+" page(s) ready. Review thumbnails and tap SAVE AS PDF.";
+        renderPages();
+        switchTab("scan");
+        return;
+    }
+    const file=galleryQueue.shift();
+    const status=document.getElementById("native-scan-status");
+    if(status)status.innerText="Editing gallery photo "+(scannedPages.length+1)+". "+galleryQueue.length+" more queued.";
+    openScanner(file,false,true);
 }
 
 
@@ -2813,7 +2825,7 @@ async function handleGallery(inputOrFiles){
 OPEN SCANNER
 ===================================================== */
 
-async function openScanner(file,addDirectly=false){
+async function openScanner(file,addDirectly=false,fromGallery=false){
     if(!file)return;
     try{
         const dataUrl=await new Promise((resolve,reject)=>{
@@ -2839,21 +2851,9 @@ async function openScanner(file,addDirectly=false){
         ctx.drawImage(img,0,0,canvas.width,canvas.height);
         sourceCanvas=canvas;
         editingIndex=-1;
-        filterMode="original";
+        filterMode=fromGallery?"auto":"original";
         updateFilterButtons();
         resetCrop();
-
-        if(addDirectly){
-            // Gallery photos must pass through the same document edge detection,
-            // perspective crop and enhancement pipeline as a scanned page.
-            filterMode="auto";
-            await autoDetect();
-            const finalCanvas=createFinalCrop();
-            scannedPages.push(finalCanvas.toDataURL("image/jpeg",.97));
-            sourceCanvas=null;
-            renderPages();
-            return;
-        }
 
         document.getElementById("review-workspace").classList.remove("hidden");
         drawEditor();
@@ -2863,6 +2863,7 @@ async function openScanner(file,addDirectly=false){
         const status=document.getElementById("native-scan-status");
         if(status)status.innerText="Image import failed: "+(error.message||error);
         else alert("Could not open this image: "+(error.message||error));
+        if(fromGallery && galleryQueue.length) setTimeout(openNextGalleryPhoto,150);
     }
 }
 
@@ -4178,9 +4179,11 @@ function keepPage(){
         }
 
         closeEditor();
-
         renderPages();
-
+        if(galleryQueue.length){
+            setTimeout(openNextGalleryPhoto,80);
+            return;
+        }
         switchTab("scan");
 
     }catch(error){
