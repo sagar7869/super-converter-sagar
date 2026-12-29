@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "com.sagar.superconverter"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.sagar.superconverter"
         // ML Kit Document Scanner requires API 23 or newer.
         minSdk = 23
-        targetSdk = 35
-        versionCode = 12
-        versionName = "1.1.1"
+        targetSdk = 36
+        versionCode = 13
+        versionName = "1.1.2"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
