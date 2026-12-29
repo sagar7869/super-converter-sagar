@@ -16,36 +16,38 @@
 
 <title>Super Converter Pro - HD Studio</title>
 
-<!-- PDF LIB -->
-<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-
-<!-- PDF JS - PDF RENDERING FOR COMPRESSOR -->
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script defer src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<!-- Runtime-selected dependency bundle: local inside the Android APK, pinned CDN on GitHub Pages. -->
 <script>
 (function(){
-  function loadDocxFallback(){
-    if(window.docx) return Promise.resolve(true);
-    return new Promise(function(resolve){
-      var s=document.createElement('script');
-      s.src='https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js';
-      s.onload=function(){resolve(!!window.docx)};
-      s.onerror=function(){resolve(false)};
-      document.head.appendChild(s);
-    });
-  }
-  window.__ensureDocxLoaded=loadDocxFallback;
-  window.addEventListener('load',function(){
-    if(!window.docx) loadDocxFallback();
+  var isAndroidAssets = location.hostname === 'appassets.androidplatform.net';
+  var vendorBase = isAndroidAssets ? './vendor/' : '';
+  window.__SC_OFFLINE_VENDOR_BASE = vendorBase;
+  var sources = isAndroidAssets ? [
+    './vendor/pdf-lib.min.js',
+    './vendor/pdf.min.js',
+    './vendor/docx.umd.js',
+    './vendor/pdf-encrypt.umd.js',
+    './vendor/jspdf.umd.min.js',
+    './vendor/html2canvas.min.js',
+    './vendor/mammoth.browser.min.js',
+    './vendor/xlsx.full.min.js',
+    './vendor/tesseract.min.js'
+  ] : [
+    'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    'https://unpkg.com/docx@8.5.0/build/index.umd.js',
+    'https://cdn.jsdelivr.net/npm/@pdfsmaller/pdf-encrypt@1.2.0/dist/pdf-encrypt.umd.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js'
+  ];
+  sources.forEach(function(src){
+    document.write('<script defer src="' + src + '"><\\/script>');
   });
 })();
 </script>
-<script defer src="https://cdn.jsdelivr.net/npm/@pdfsmaller/pdf-encrypt@1.2.0/dist/pdf-encrypt.umd.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 <!-- OpenCV is loaded on demand when Smart Scan needs automatic edge detection. -->
@@ -85,7 +87,7 @@
       window.Module.onRuntimeInitialized = onRuntimeReady;
 
       script = document.createElement("script");
-      script.src = "https://docs.opencv.org/4.9.0/opencv.js";
+      script.src = window.__SC_OFFLINE_VENDOR_BASE ? window.__SC_OFFLINE_VENDOR_BASE + "opencv.js" : "https://docs.opencv.org/4.9.0/opencv.js";
       script.async = true;
       script.onerror = function(){
         finish(new Error("Smart Scan automatic detection is unavailable. You can crop the page manually."));
@@ -2278,7 +2280,7 @@ PDF.JS WORKER
 function configurePdfJsWorker(){
     if(window.pdfjsLib){
         pdfjsLib.GlobalWorkerOptions.workerSrc =
-            "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+            (window.__SC_OFFLINE_VENDOR_BASE ? window.__SC_OFFLINE_VENDOR_BASE + "pdf.worker.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js");
     }
 }
 if(document.readyState === "loading"){
@@ -6886,7 +6888,62 @@ async function addPageNumbers(){
   extraStatus("pagenum","✅ Page numbers added to "+indexes.length+" page(s).");
  }catch(e){extraStatus("pagenum","❌ "+escapeHTML(e.message||e));}
 }
-async function ocrPDF(){const f=selectedFile('ocr-input');if(!f){alert('Select scanned PDF first.');return}if(!window.Tesseract){extraStatus('ocr','❌ OCR engine not loaded. Check internet connection and reload.');return}try{const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let text='';const lang=document.getElementById('ocr-lang').value,scale=+(document.getElementById('ocr-scale')?.value||2),outMode=document.getElementById('ocr-output')?.value||'txt';const pages=[];for(let i=1;i<=pdf.numPages;i++){extraStatus('ocr',`OCR page ${i}/${pdf.numPages}... ⏳`);const p=await pdf.getPage(i),v=p.getViewport({scale}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;const r=await Tesseract.recognize(c.toDataURL('image/png'),lang);pages.push({page:i,text:r.data.text||''});text+=`\n--- Page ${i} ---\n${r.data.text||''}\n`}if(outMode==='json'){dlBlob(new Blob([JSON.stringify({source:f.name,pages},null,2)],{type:'application/json'}),f.name.replace(/\.pdf$/i,'')+'-OCR.json')}else{dlBlob(new Blob([text],{type:'text/plain;charset=utf-8'}),f.name.replace(/\.pdf$/i,'')+'-OCR.txt')}extraStatus('ocr','✅ OCR completed.')}catch(e){extraStatus('ocr','❌ '+escapeHTML(e.message))}}
+async function ocrPDF(){
+ const f=selectedFile('ocr-input');
+ if(!f){alert('Select scanned PDF first.');return}
+ if(!window.Tesseract||!window.pdfjsLib){extraStatus('ocr','❌ OCR/PDF engine is unavailable. Reopen the app and try again.');return}
+ let worker=null,loadingTask=null;
+ const canvases=[];
+ try{
+  const lang=document.getElementById('ocr-lang').value;
+  const requestedScale=+(document.getElementById('ocr-scale')?.value||2);
+  const outMode=document.getElementById('ocr-output')?.value||'txt';
+  const vendor=window.__SC_OFFLINE_VENDOR_BASE||'';
+  const workerPath=vendor?vendor+'tesseract/worker.min.js':'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/worker.min.js';
+  const corePath=vendor?vendor+'tesseract/tesseract-core-simd-lstm.wasm.js':'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0/tesseract-core-simd-lstm.wasm.js';
+  const langPath=vendor?vendor+'tesseract/lang-data':'https://tessdata.projectnaptha.com/4.0.0';
+  extraStatus('ocr','Loading offline OCR engine and language data… ⏳');
+  worker=await Tesseract.createWorker(lang,1,{workerPath,corePath,langPath,gzip:true});
+  loadingTask=pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())});
+  const pdf=await loadingTask.promise;
+  let text='',completed=0;
+  const pages=[];
+  for(let i=1;i<=pdf.numPages;i++){
+   extraStatus('ocr',`OCR page ${i}/${pdf.numPages}… ⏳`);
+   const page=await pdf.getPage(i);
+   let canvas=null;
+   try{
+    const base=page.getViewport({scale:1});
+    const maxPixels=16000000;
+    const safeScale=Math.min(requestedScale,Math.sqrt(maxPixels/(base.width*base.height)));
+    const viewport=page.getViewport({scale:Math.max(.5,safeScale)});
+    canvas=document.createElement('canvas');canvases.push(canvas);
+    canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    await page.render({canvasContext:canvas.getContext('2d',{willReadFrequently:true}),viewport}).promise;
+    const result=await worker.recognize(canvas);
+    const pageText=result.data.text||'';
+    pages.push({page:i,text:pageText});
+    text+=`\n--- Page ${i} ---\n${pageText}\n`;
+   }finally{
+    try{page.cleanup()}catch(_){}
+    if(canvas){canvas.width=0;canvas.height=0}
+   }
+   completed++;
+  }
+  if(outMode==='json'){
+   dlBlob(new Blob([JSON.stringify({source:f.name,pages},null,2)],{type:'application/json'}),f.name.replace(/\.pdf$/i,'')+'-OCR.json');
+  }else{
+   dlBlob(new Blob([text],{type:'text/plain;charset=utf-8'}),f.name.replace(/\.pdf$/i,'')+'-OCR.txt');
+  }
+  extraStatus('ocr',`✅ OCR completed. ${completed} page(s) processed offline.`);
+ }catch(e){
+  extraStatus('ocr','❌ '+escapeHTML(e?.message||String(e)));
+ }finally{
+  if(worker){try{await worker.terminate()}catch(_){}}
+  if(loadingTask){try{await loadingTask.destroy()}catch(_){}}
+  canvases.forEach(c=>{try{c.width=0;c.height=0;c.remove()}catch(_){}});
+ }
+}
 
 
 restoreFieldState();bindPersistentInputs();setupExtraFilePickers();setupPasswordEyes();['unlock-password','protect-password','protect-password2'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
